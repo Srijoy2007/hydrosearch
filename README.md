@@ -1,27 +1,55 @@
 # HydroSearch
 
+[![tests](https://github.com/Srijoy2007/hydrosearch/actions/workflows/tests.yml/badge.svg)](https://github.com/Srijoy2007/hydrosearch/actions/workflows/tests.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+![Status: research prototype](https://img.shields.io/badge/status-research%20prototype-orange)
+
 **Finds people in underwater video, and is honest about what it can't see.**
 
-HydroSearch is the person-finding software for Agradut, a small tethered robot that searches flood
-water too dangerous for divers. It boxes possible people, shows the driver a cleaned-up picture, and
-records everything.
+HydroSearch is the person-finding software for Agradut, a small tethered robot meant to search flood
+water that is too dangerous for divers. It boxes possible people, shows the driver a cleaned-up
+picture, and records everything.
+
+![A diver boxed in a camera picture, beside the sonar picture from the same moment](docs/images/camera-and-sonar.jpg)
+
+*Left: our camera model finds a diver in a lake it never trained on. Right: sonar, same moment.
+The green circle is the dataset's own label. Our sonar model isn't built yet. Pictures: Köken and
+Wehbe, DFKI, [CC BY 4.0](https://zenodo.org/records/10220989), with our markings added.*
 
 > **Research prototype, not a safety device.** It misses people. "NOTHING SEEN" never means "nobody
 > is there".
 
+## Why it's different
+
+Most detectors only say "person found". Rescuers also need to know **which places can safely be
+crossed off**. A robot that reports "all clear" when it was really blind could cost a life. So we
+are working on when "nothing seen" can be trusted, and when it can't.
+
 ## Results so far
 
-People found in 1,143 underwater and 949 dry-land validation photos, at no more than 0.1 false alarms
-per photo:
+People found, at no more than 0.1 false alarms per photo:
 
-| Model | Underwater | Dry land |
-|---|---|---|
-| YOLOX-Nano, ready-made | 16.9% | 53.5% |
-| YOLOX-Nano, trained on our underwater photos | 84.8% | 1.6% |
-| **YOLOX-Nano, trained on underwater and everyday photos** | **84.8%** | **36.9%** |
+| Model | Familiar water | A new lake | Dry land |
+|---|---|---|---|
+| YOLOX-Nano, ready-made | 16.9% | 8.7% | **53.5%** |
+| Trained on underwater photos | **84.8%** | 7.7% | 1.6% |
+| **Trained on underwater and everyday photos** | **84.8%** | **23.5%** | 36.9% |
 
-These are validation scores, used to choose settings. The final test hasn't been run. Every score,
-including the bad ones, is in [docs/results.md](docs/results.md).
+- **New water is still hard.** It often finds the diver in the new lake, but draws the box too big.
+  With a looser rule for the box it finds 67.2%, against 18.7% for the ready-made model.
+- These are validation scores, used to choose settings. The final test hasn't been run.
+- Every score, including the bad ones, is in [docs/results.md](docs/results.md).
+
+## Status
+
+| Part | State |
+|---|---|
+| Camera person finder | Works, needs more kinds of water |
+| Driver's screen, recording and log | Works |
+| Picture database with fair splits | Works |
+| Sonar person finder | Next |
+| Following people between frames | Planned |
+| Search map from camera, sonar and position | Designed, see [docs/architecture.md](docs/architecture.md) |
 
 ## How it works
 
@@ -41,10 +69,13 @@ Cleaning can add a person but never remove one found in the raw picture.
 
 ## Quick start
 
-You need [uv](https://docs.astral.sh/uv/) and the model file (see [Data](#data)).
+You need [uv](https://docs.astral.sh/uv/). These commands are for Linux and Mac.
 
 ```sh
+git clone https://github.com/Srijoy2007/hydrosearch.git
+cd hydrosearch
 uv sync --extra dev                                # set up
+.venv/bin/python -m hydrosearch.data.fetch yolox_nano    # the ready-made model, 4 MB
 .venv/bin/pytest                                   # check that it works
 .venv/bin/python -m hydrosearch.live.browser       # open the driver's screen
 ```
@@ -68,7 +99,8 @@ Run each with `.venv/bin/python -m`, and add `--help` to see its options.
 | `hydrosearch.lab.train` | Train the model. First run `uv sync --extra dev --extra train` (about 6 GB) |
 | `hydrosearch.lab.pack` | Make the ZIP to share |
 
-To use a model you trained, add `--model runs/train_land/best.onnx --min-score 0.5`.
+Our trained models are not published, because some of their training photos have no licence. To use
+one you trained yourself, add `--model runs/train/best.onnx --min-score 0.5`.
 
 ## Folders
 
@@ -117,9 +149,15 @@ photos for both repos**. Never commit the photos, or publish a model trained on 
 | Read | For |
 |---|---|
 | [docs/context.md](docs/context.md) | The whole project from zero. Start here |
+| [docs/architecture.md](docs/architecture.md) | The AI design for the final robot |
 | [docs/plan.md](docs/plan.md) | What is done and what comes next |
 | [docs/decisions.md](docs/decisions.md) | Every choice and its reason |
 | [docs/results.md](docs/results.md) | Every score |
 | [docs/maths.md](docs/maths.md) | Every formula and why it works |
 | [docs/design/](docs/design) | Diagrams of the long-term system |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
+
+## Licence
+
+No licence has been chosen for our own code yet, so please ask before reusing it. The YOLOX code in
+`src/hydrosearch/lab/yolox` is Apache 2.0, and its licence is in that folder.

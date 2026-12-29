@@ -48,8 +48,8 @@ flowchart LR
 |---|---|---|---|
 | View check | `quality.py`, contrast | No | Built |
 | Camera person finder | YOLOX-Nano, larger if the computer allows | Yes | Trained |
-| Sonar person finder | YOLOX on sonar pictures, trained on UATD | Yes | Data arriving |
-| Tracker | Links boxes from frame to frame | No | Next |
+| Sonar person finder | YOLOX on sonar pictures, trained on UATD | Yes | Data ready, training next |
+| Tracker | Links boxes from frame to frame | No | To build |
 | Position estimate | Particle filter: motion, depth, sonar against the map | No | To build |
 | Shared map | 10 cm grid, chances updated with Bayes' rule | No | To build |
 | Search planner | Goes to the place that teaches it the most | No | To build |
