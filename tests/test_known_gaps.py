@@ -9,7 +9,6 @@ from hydrosearch.lab.tune import load_clips
 from hydrosearch.live.pipeline import merge
 
 
-@pytest.mark.xfail(strict=True, reason="plan step 1: tune cannot read index.jsonl")
 def test_tune_reads_the_prepared_set(tmp_path):
     val = tmp_path / "ready" / "val"
     val.mkdir(parents=True)

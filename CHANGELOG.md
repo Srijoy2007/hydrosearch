@@ -19,6 +19,8 @@ number → commit → `git tag -a v0.2.0 -m "what changed"`.
 
 ## Unreleased
 
+- `tune` reads the true boxes from `index.jsonl`, so it works on our prepared photos
+
 ## 0.1.0, 2026-12-29
 First version. Runs on photos and video with an untrained detector.
 

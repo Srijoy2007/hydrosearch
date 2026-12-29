@@ -4,7 +4,7 @@ One step at a time. A step is done when its tests pass and the user can explain 
 
 ## Version A: camera only
 
-1. [ ] **`tune.py`: read `index.jsonl`.** It now looks for .txt labels and skips every photo.
+1. [x] **`tune.py`: read `index.jsonl`.** It used to look for .txt labels and skip every photo.
 2. [ ] **`pipeline.py`: one raw box matches one cleaned box.** It now drops one of two people who
        overlap by half or more.
 3. [ ] **`tune.py`: compare fairly.** Try many score thresholds and compare people found at the
@@ -19,7 +19,7 @@ One step at a time. A step is done when its tests pass and the user can explain 
 9. [ ] Measure speed on the Raspberry Pi 5.
 10. [ ] Tub test: marker, clay in measured steps, 20, 50 and 100 cm.
 
-Steps 1 and 2 have a waiting test in `tests/test_known_gaps.py`.
+Step 2 has a waiting test in `tests/test_known_gaps.py`.
 
 ## When the camera arrives
 500 to 1,000 photos with a clothed dummy, about a third without it. A separate test day, and at least

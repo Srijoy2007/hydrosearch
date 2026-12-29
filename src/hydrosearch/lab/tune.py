@@ -1,13 +1,11 @@
 """Choose the cleaning settings by how many people the detector finds.
 
-    python -m hydrosearch.lab.tune data/ready/val --simulate --model yolox_nano.onnx
+    python -m hydrosearch.lab.tune data/ready/val --model data/models/yolox_nano.onnx
 
-Labels are YOLO text files, one line per object: class x y w h, all 0-1, where
-x, y is the box centre. An empty file means "no person here". The label is looked
-for next to the photo, or in labels/ when the photo is in images/.
+The true boxes come from index.jsonl, one folder above the photos. A photo that isn't listed there
+can have a YOLO .txt label instead: class x y w h, all 0 to 1, where x, y is the box centre.
 
-With --simulate, each photo becomes a short clip sinking from 2 m to 8 m, which is
-what makes alpha matter. Without it, each photo is used once, as it is.
+--simulate is only for dry-land photos. It turns each photo into a short clip sinking from 2 m to 8 m.
 """
 import argparse
 import csv
@@ -55,13 +53,37 @@ def read_boxes(path, photo_shape, person_class):
     return np.array(boxes, dtype=np.float32).reshape(-1, 4)
 
 
+def read_index(folder):
+    """Return {photo path: boxes} from index.jsonl, or {} if there isn't one."""
+    index = folder.parent / "index.jsonl"
+    if not index.is_file():
+        return {}
+    known = {}
+    for text in index.read_text().splitlines():
+        if not text.strip():
+            continue
+        line = json.loads(text)
+        known[index.parent / line["file"]] = line["boxes"]
+    return known
+
+
+def to_pixels(boxes, photo_shape):
+    """[left, top, right, bottom] from 0 to 1 -> array of [x, y, width, height] in pixels."""
+    h, w = photo_shape[:2]
+    rows = []
+    for left, top, right, bottom in boxes:
+        rows.append([left * w, top * h, (right - left) * w, (bottom - top) * h])
+    # NOTE: reshape keeps four columns even when nobody is in the photo.
+    return np.array(rows, dtype=np.float32).reshape(-1, 4)
+
+
 def count_hits(found, truth, same=0.5):
     """Return (people found, false alarms). Each box can match only one person."""
     if len(found) == 0:
         return 0, 0
     if len(truth) == 0:
         return 0, len(found)
-    found = found[np.argsort(-found[:, 4])]   # most confident first
+    found = found[np.argsort(-found[:, 4])]   # most confident goes first
     overlap = iou(found, truth)
     taken = set()
     for row in overlap:
@@ -78,17 +100,26 @@ def as_array(detections):
 
 def load_clips(folder, simulate, murks, person_class, limit):
     """Yield (frames, true boxes), one clip at a time to save memory."""
-    paths = sorted(p for p in Path(folder).rglob("*") if p.suffix.lower() in PHOTO_TYPES)
+    folder = Path(folder).resolve()
+    known = read_index(folder)
+    paths = sorted(p for p in folder.rglob("*") if p.suffix.lower() in PHOTO_TYPES)
     used = 0
     for path in paths:
         if limit and used >= limit:
             break
-        label, photo = label_path(path), cv2.imread(str(path))
-        if photo is None or not label.is_file():
-            print(f"skipped {path}: {'unreadable' if photo is None else 'no label file'}")
+        photo = cv2.imread(str(path))
+        if photo is None:
+            print(f"skipped {path}: unreadable")
+            continue
+        label = label_path(path)
+        if path in known:
+            truth = to_pixels(known[path], photo.shape)
+        elif label.is_file():
+            truth = read_boxes(label, photo.shape, person_class)
+        else:
+            print(f"skipped {path}: no label")
             continue
         used += 1
-        truth = read_boxes(label, photo.shape, person_class)
         if not simulate:
             yield [photo], truth
             continue
