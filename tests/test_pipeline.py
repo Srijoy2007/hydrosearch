@@ -1,0 +1,30 @@
+import numpy as np
+from samples import BOX, FAR, scene
+
+from hydrosearch.live.pipeline import Seeker, merge
+from hydrosearch.vision.detect import NO_BOXES
+
+
+def test_cleaning_cannot_remove_a_raw_detection():
+    for clean in (NO_BOXES, FAR, BOX):
+        assert tuple(BOX[0, :4]) in [d.box for d in merge(BOX, clean)]
+
+
+def test_merge_names_the_source():
+    assert [d.source for d in merge(BOX, BOX)] == ["both"]
+    assert [d.source for d in merge(BOX, FAR)] == ["raw", "clean"]
+    assert [d.source for d in merge(NO_BOXES, FAR)] == ["clean"]
+
+
+def test_raw_detection_survives_a_broken_cleaner():
+    def broken(photo):
+        raise RuntimeError("broken")
+    result = Seeker(lambda photo: BOX, broken)(scene())
+    assert result.status == "PERSON"
+
+
+def test_bad_view_is_not_reported_as_nothing_seen():
+    black = np.zeros((64, 64, 3), np.uint8)
+    seeker = Seeker(lambda photo: NO_BOXES)
+    assert seeker(black).status == "CANNOT SEE"
+    assert Seeker(lambda photo: NO_BOXES)(scene()).status == "NOTHING SEEN"

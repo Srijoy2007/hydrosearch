@@ -3,7 +3,7 @@
 Every photo gets one label, "person". A whole scene goes to one split only, so the model is
 always tested on places and people it has never seen.
 
-Run: python -m hydrosearch.prepare [drowning] [vddc]
+Run: python -m hydrosearch.data.prepare [drowning] [vddc]
 """
 
 import json

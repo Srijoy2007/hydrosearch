@@ -1,6 +1,6 @@
 import numpy as np
 
-from hydrosearch.simulate import degrade
+from hydrosearch.vision.simulate import degrade
 
 
 def scene():

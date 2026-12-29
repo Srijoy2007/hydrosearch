@@ -5,8 +5,8 @@ import cv2
 import numpy as np
 import pytest
 
-from hydrosearch.pipeline import merge
-from hydrosearch.tune import load_clips
+from hydrosearch.lab.tune import load_clips
+from hydrosearch.live.pipeline import merge
 
 
 @pytest.mark.xfail(strict=True, reason="plan step 1: tune cannot read index.jsonl")

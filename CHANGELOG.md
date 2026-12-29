@@ -1,0 +1,28 @@
+# Changelog
+
+## How versions work
+A version is three numbers, such as `0.2.1`:
+
+| Number | Goes up when | Example |
+|---|---|---|
+| First | A whole stage is finished | `1.0.0` camera-only version done, `2.0.0` more sensors |
+| Middle | Something new works, or a score or file format changes | `0.2.0` |
+| Last | A bug is fixed and nothing else changes | `0.2.1` |
+
+The version is written once, in `src/hydrosearch/__init__.py`.
+
+**To release:** tests and lint pass → move "Unreleased" notes under the new version → change the
+number → commit → `git tag -a v0.2.0 -m "what changed"`.
+
+**To work:** `main` always passes its tests. Make each plan step on its own branch, for example
+`git switch -c tune-reads-index`, and merge it after review.
+
+## Unreleased
+
+## 0.1.0, 2026-12-29
+First version. Runs on photos and video with an untrained detector.
+
+- Data download and preparation, from agradut-vision
+- Colour cleaning, water simulator, trust score, raw + cleaned detection, video view and log
+- Known gaps: `tune` can't read our prepared photos, `merge` can drop one of two overlapping people,
+  and the trust score isn't reliable. See `docs/plan.md`

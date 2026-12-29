@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from hydrosearch.clean import Cleaner, _rebuild, apply, apply_fast, estimate
+from hydrosearch.vision.clean import Cleaner, _rebuild, apply, apply_fast, estimate
 
 
 def random_photo(tint=(1.0, 1.0, 1.0)):

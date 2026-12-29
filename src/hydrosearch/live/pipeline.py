@@ -4,9 +4,9 @@ from typing import NamedTuple
 
 import numpy as np
 
-from hydrosearch.clean import Cleaner
-from hydrosearch.detect import iou
-from hydrosearch.quality import Quality, assess
+from hydrosearch.vision.clean import Cleaner
+from hydrosearch.vision.detect import iou
+from hydrosearch.vision.quality import Quality, assess
 
 logger = logging.getLogger(__name__)
 

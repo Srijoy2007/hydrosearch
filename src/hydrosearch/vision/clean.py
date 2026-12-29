@@ -3,7 +3,7 @@
 Only adjusts what the camera recorded. Nothing is generated.
 Photos are OpenCV photos: height x width x 3, uint8, in BLUE, GREEN, RED order.
 
-    python -m hydrosearch.clean photo.jpg
+    python -m hydrosearch.vision.clean photo.jpg
 """
 import argparse
 from pathlib import Path

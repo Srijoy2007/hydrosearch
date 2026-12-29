@@ -7,7 +7,7 @@ import zipfile
 
 import pytest
 
-from hydrosearch import fetch
+from hydrosearch.data import fetch
 
 BODY = bytes(range(256)) * 400
 

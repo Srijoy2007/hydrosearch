@@ -27,3 +27,5 @@ Every choice, why we made it, and what would change our mind. Newest at the bott
 | 21 | 2026-12-29 | Version A uses only the camera and claims 2 m visibility or better | Below that, too little light reaches the camera | The tub test gives a measured limit |
 | 22 | 2026-12-29 | Cleaning uses no generated detail | AI could invent a person or erase one | Never |
 | 23 | 2026-12-29 | Compare methods at the same false-alarm rate | Combining two views keeps every raw box, so at one threshold it nearly always looks better | Never |
+| 24 | 2026-12-29 | Four folders: `data`, `vision`, `live`, `lab`, with one-way imports | The robot can run without the experiment code, and each part can be explained alone | Version B adds `sensors` |
+| 25 | 2026-12-29 | One version number, in `__init__.py`, with a changelog and git tags | Every score can be traced to the code that made it | Never |

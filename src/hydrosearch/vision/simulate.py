@@ -1,6 +1,6 @@
 """Make a dry-land photo look as if it was taken underwater.
 
-    python -m hydrosearch.simulate photo.jpg --depth 5 --distance 2 --murk 0.3
+    python -m hydrosearch.vision.simulate photo.jpg --depth 5 --distance 2 --murk 0.3
 
 For each colour:   seen = J * t + A * (1 - t)
     J = light leaving the object, after sunlight has travelled down `depth`
@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from hydrosearch.clean import apply, estimate
+from hydrosearch.vision.clean import apply, estimate
 
 # Light lost per metre, in blue, green, red order.
 CLEAR_LOSS = np.array([0.05, 0.07, 0.35], dtype=np.float32)

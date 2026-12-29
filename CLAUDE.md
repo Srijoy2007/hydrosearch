@@ -9,6 +9,8 @@ Read `docs/context.md` and `docs/plan.md` before working. They hold the goal, li
 
 ## Commands
 - Tests: `.venv/bin/pytest`. Lint: `.venv/bin/ruff check .`
+- Folders: `lab` may use `live`, `live` may use `vision`, never the reverse. `data` stands alone.
+- Work on a branch per plan step. Add notes under "Unreleased" in `CHANGELOG.md`.
 
 ## Rules
 - Never tune on `data/ready/test`. It is for final scores only.

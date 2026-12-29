@@ -1,8 +1,8 @@
 """Run the system on a video or camera, show the driver, and log every frame.
 
-    python -m hydrosearch.watch dive.mp4
-    python -m hydrosearch.watch 0 --show                 # camera number 0
-    python -m hydrosearch.watch 0 --show --simulate      # webcam, made to look underwater
+    python -m hydrosearch.live.watch dive.mp4
+    python -m hydrosearch.live.watch 0 --show                 # camera number 0
+    python -m hydrosearch.live.watch 0 --show --simulate      # webcam, made to look underwater
 
 Saves runs/<name>_watch.mp4 and runs/<name>_log.csv.
 """
@@ -15,10 +15,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from hydrosearch.clean import Cleaner
-from hydrosearch.detect import add_detector_options, make_detector
-from hydrosearch.pipeline import Seeker
-from hydrosearch.simulate import degrade
+from hydrosearch.live.pipeline import Seeker
+from hydrosearch.vision.clean import Cleaner
+from hydrosearch.vision.detect import add_detector_options, make_detector
+from hydrosearch.vision.simulate import degrade
 
 RED, ORANGE, WHITE = (0, 0, 255), (0, 165, 255), (255, 255, 255)
 LOG_COLUMNS = ["frame", "seconds", "status", "people", "best_score", "sources",
@@ -58,7 +58,7 @@ def log_row(number, seconds, result, cleaner, ms):
 def main():
     parser = argparse.ArgumentParser(description="Look for people in underwater video")
     parser.add_argument("source", help="video file, or a camera number such as 0")
-    parser.add_argument("--settings", help="best.json made by hydrosearch.tune")
+    parser.add_argument("--settings", help="best.json made by hydrosearch.lab.tune")
     parser.add_argument("--reset-on-cut", action="store_true")
     parser.add_argument("--show", action="store_true", help="open a window; q quits")
     parser.add_argument("--simulate", action="store_true", help="pretend it is underwater")

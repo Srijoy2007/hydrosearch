@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 import pytest
 
-from hydrosearch import prepare as p
+from hydrosearch.data import prepare as p
 
 
 def photo(seed, size=(270, 480)):

@@ -1,6 +1,6 @@
 """Choose the cleaning settings by how many people the detector finds.
 
-    python -m hydrosearch.tune data/ready/val --simulate --model yolox_nano.onnx
+    python -m hydrosearch.lab.tune data/ready/val --simulate --model yolox_nano.onnx
 
 Labels are YOLO text files, one line per object: class x y w h, all 0-1, where
 x, y is the box centre. An empty file means "no person here". The label is looked
@@ -18,10 +18,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from hydrosearch.clean import ALPHA, CLIP_LIMIT, GAIN_MAX, Cleaner
-from hydrosearch.detect import add_detector_options, iou, make_detector
-from hydrosearch.pipeline import merge
-from hydrosearch.simulate import degrade
+from hydrosearch.live.pipeline import merge
+from hydrosearch.vision.clean import ALPHA, CLIP_LIMIT, GAIN_MAX, Cleaner
+from hydrosearch.vision.detect import add_detector_options, iou, make_detector
+from hydrosearch.vision.simulate import degrade
 
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".bmp"}
 GAIN_MAXES = (1.5, 2.5, 3.5)
