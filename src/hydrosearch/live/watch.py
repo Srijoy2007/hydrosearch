@@ -4,7 +4,8 @@
     python -m hydrosearch.live.watch 0 --show                 # camera number 0
     python -m hydrosearch.live.watch 0 --show --simulate      # webcam, made to look underwater
 
-Saves runs/<name>_watch.mp4 and runs/<name>_log.csv.
+Saves runs/<name>_watch.mp4 (what the driver saw) and runs/<name>_log.csv.
+A camera also gives runs/<name>_raw00.avi, _raw01.avi...: each frame before any cleaning.
 """
 import argparse
 import csv
@@ -21,6 +22,7 @@ from hydrosearch.vision.detect import add_detector_options, make_detector
 from hydrosearch.vision.simulate import degrade
 
 RED, ORANGE, WHITE = (0, 0, 255), (0, 165, 255), (255, 255, 255)
+RAW_FRAMES = 5000   # start a new raw file after this many. Very large .avi files can break
 LOG_COLUMNS = ["frame", "seconds", "status", "people", "best_score", "sources",
                "quality", "reason", "scene_cut", "shift_blue", "shift_red",
                "gain_blue", "gain_green", "gain_red", "process_ms"]
@@ -55,6 +57,22 @@ def log_row(number, seconds, result, cleaner, ms):
             "+".join(d.source for d in result.detections),
             f"{result.quality.score:.3f}", result.quality.reason, int(cleaner.was_cut),
             *(f"{n:.4f}" for n in numbers), f"{ms:.1f}"]
+
+
+def open_writer(path, kind, fps, frame, backend=cv2.CAP_ANY):
+    """Start a video file the same size as this frame. A failure must not stop the dive."""
+    size = (frame.shape[1], frame.shape[0])
+    writer = cv2.VideoWriter(str(path), backend, cv2.VideoWriter_fourcc(*kind), fps, size)
+    if not writer.isOpened():
+        print(f"WARNING: cannot save {path}; still running")
+    return writer
+
+
+def open_raw(path, fps, frame):
+    """Nearly full quality, and still readable if the power is lost. An .mp4 is not."""
+    writer = open_writer(path, "MJPG", fps, frame, cv2.CAP_OPENCV_MJPEG)
+    writer.set(cv2.VIDEOWRITER_PROP_QUALITY, 95)
+    return writer
 
 
 def main():
@@ -94,7 +112,8 @@ def main():
     Path("runs").mkdir(exist_ok=True)
     video_path, log_path = Path("runs") / f"{name}_watch.mp4", Path("runs") / f"{name}_log.csv"
 
-    writer, count, people, started = None, 0, 0, time.perf_counter()
+    writer = raw_writer = None
+    count, people, started = 0, 0, time.perf_counter()
     try:
         with open(log_path, "w", newline="") as file:
             log = csv.writer(file)
@@ -105,6 +124,14 @@ def main():
                     if live:
                         print("ERROR: camera stopped sending pictures")
                     break
+                if live:   # a video file is already its own raw copy
+                    if count % RAW_FRAMES == 0:
+                        if raw_writer is not None:
+                            raw_writer.release()
+                        part = count // RAW_FRAMES
+                        raw_writer = open_raw(Path("runs") / f"{name}_raw{part:02}.avi",
+                                              fps, frame)
+                    raw_writer.write(frame)   # first, so nothing below can lose it
                 if args.simulate:
                     frame = degrade(frame, args.depth, args.distance, args.murk, seed=count)
 
@@ -117,11 +144,7 @@ def main():
                 file.flush()   # keep the log even if power is lost
                 view = draw(result)
                 if writer is None:
-                    size = (view.shape[1], view.shape[0])
-                    writer = cv2.VideoWriter(str(video_path),
-                                             cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
-                    if not writer.isOpened():
-                        print("WARNING: cannot save video; the log is still being saved")
+                    writer = open_writer(video_path, "mp4v", fps, view)
                 writer.write(view)
                 count += 1
                 people += result.status == PERSON
@@ -133,8 +156,9 @@ def main():
         print("stopped")
     finally:
         video.release()
-        if writer is not None:
-            writer.release()
+        for each in (writer, raw_writer):
+            if each is not None:
+                each.release()
         if args.show:
             cv2.destroyAllWindows()
 
@@ -142,6 +166,8 @@ def main():
         raise SystemExit(f"no frames could be read from {args.source}")
     print(f"{count} frames, person seen in {people}")
     print(f"saved {video_path} and {log_path}")
+    if live:
+        print(f"raw video: runs/{name}_raw*.avi")
 
 
 if __name__ == "__main__":

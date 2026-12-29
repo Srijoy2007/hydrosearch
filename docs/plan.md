@@ -20,7 +20,7 @@ One step at a time. A step is done when its tests pass and the user can explain 
 10. [ ] Tub test: marker, clay in measured steps, 20, 50 and 100 cm.
 
 ## Before the first water test
-1. [ ] **`watch.py`: save the raw camera video**, so the test also gives us training footage.
+1. [x] **`watch.py`: save the raw camera video**, so the test also gives us training footage.
 2. [ ] Browser view: live feed, clear alert, record button.
 3. [ ] USB camera, waterproof housing, clothed dummy, marker.
 

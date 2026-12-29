@@ -24,6 +24,7 @@ number → commit → `git tag -a v0.2.0 -m "what changed"`.
   false-alarm limit, 0.1 per photo by default. `runs/tune.csv` has a new `min_score` column
 - The view is now only "usable" or "poor". Every status without a person says "people may be missed".
   This changes the `status` text in the log
+- `watch` also saves the raw camera video, as `runs/<name>_raw00.avi` and so on
 - `merge` keeps two overlapping people as two. Each raw box pairs with one cleaned box at most
 
 ## 0.1.0, 2026-12-29
