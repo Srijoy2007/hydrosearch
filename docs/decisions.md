@@ -31,3 +31,4 @@ Every choice, why we made it, and what would change our mind. Newest at the bott
 | 25 | 2026-12-29 | One version number, in `__init__.py`, with a changelog and git tags | Every score can be traced to the code that made it | Never |
 | 26 | 2026-12-29 | Prompt-to-action uses a real GR00T or pi model, built end to end. No dummy or rule-based stand-in | The user wants only real, working parts in this project | Never |
 | 27 | 2026-12-29 | `merge` pairs the closest boxes first, and uses each box once | Two cleaned boxes could pair with one raw box, so one of two overlapping people vanished | Real footage shows one person often getting two boxes |
+| 28 | 2026-12-29 | `tune` allows 0.1 false alarms per photo by default, and each view gets its own threshold | It matches our earlier results table. The old limit, 0.5, is one false alarm every two photos | The team decides how many false alarms a driver can handle |

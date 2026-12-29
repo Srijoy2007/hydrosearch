@@ -24,8 +24,7 @@ delete the link and run `python -m hydrosearch.data.fetch` then `python -m hydro
     .venv/bin/python -m hydrosearch.vision.simulate dry_land_photo.jpg --depth 5 --distance 2 --murk 0.3
     .venv/bin/python -m hydrosearch.live.watch dive.mp4 --model data/models/yolox_nano.onnx
     .venv/bin/python -m hydrosearch.live.watch 0 --show --model data/models/yolox_nano.onnx
-
-`tune` can't read our prepared photos yet. That is step 1 in [docs/plan.md](docs/plan.md).
+    .venv/bin/python -m hydrosearch.lab.tune data/ready/val --limit 20 --model data/models/yolox_nano.onnx
 
 ## Folders
 

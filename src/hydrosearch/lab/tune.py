@@ -1,6 +1,9 @@
-"""Choose the cleaning settings by how many people the detector finds.
+"""Compare raw, cleaned and combined views fairly, and choose the cleaning settings.
 
     python -m hydrosearch.lab.tune data/ready/val --model data/models/yolox_nano.onnx
+
+A lower score threshold finds more people but gives more false alarms. So each view gets its own
+threshold: the one that finds the most people within the same false-alarm limit.
 
 The true boxes come from index.jsonl, one folder above the photos. A photo that isn't listed there
 can have a YOLO .txt label instead: class x y w h, all 0 to 1, where x, y is the box centre.
@@ -18,7 +21,7 @@ import numpy as np
 
 from hydrosearch.live.pipeline import merge
 from hydrosearch.vision.clean import ALPHA, CLIP_LIMIT, GAIN_MAX, Cleaner
-from hydrosearch.vision.detect import add_detector_options, iou, make_detector
+from hydrosearch.vision.detect import NO_BOXES, add_detector_options, iou, make_detector
 from hydrosearch.vision.simulate import degrade
 
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".bmp"}
@@ -26,6 +29,9 @@ GAIN_MAXES = (1.5, 2.5, 3.5)
 CLIP_LIMITS = (1.0, 2.0, 4.0)
 ALPHAS = (0.05, 0.1, 0.3)
 DEPTHS = (2, 3.5, 5, 6.5, 8)
+MODES = ("raw", "clean", "raw+clean")
+LOWEST_SCORE = 0.05         # the detector keeps even weak boxes, so we can try every threshold
+MAX_FALSE = 0.1             # false alarms per photo
 
 
 def is_test(path):
@@ -128,49 +134,70 @@ def load_clips(folder, simulate, murks, person_class, limit):
                    for i, d in enumerate(DEPTHS)], truth
 
 
-def evaluate(clips, detector, all_settings):
-    """Return result rows: raw only first, then one per combination of settings."""
-    raw_hits = np.zeros(2, int)
-    both_hits = np.zeros((len(all_settings), 2), int)
-    clean_hits = np.zeros((len(all_settings), 2), int)
-    people = frames = 0
+def detect_all(clips, detector, all_settings):
+    """Run the slow part once. Return one (truth, raw boxes, cleaned boxes) per photo, where
+    cleaned boxes is a list with one entry for each of the settings."""
+    photos = []
     for number, (clip, truth) in enumerate(clips, 1):
         print(f"clip {number}", end="\r", flush=True)
-        raw_boxes = [detector(photo) for photo in clip]
-        frames += len(clip)
-        people += len(truth) * len(clip)
-        for raw in raw_boxes:
-            raw_hits += count_hits(raw, truth)
-        for i, settings in enumerate(all_settings):
-            cleaner = Cleaner(**settings)    # new video, new Cleaner
-            for photo, raw in zip(clip, raw_boxes):
-                clean = detector(cleaner(photo))
-                clean_hits[i] += count_hits(clean, truth)
-                both_hits[i] += count_hits(as_array(merge(raw, clean)), truth)
+        cleaners = [Cleaner(**settings) for settings in all_settings]   # new video, new Cleaners
+        for photo in clip:
+            photos.append((truth, detector(photo), [detector(c(photo)) for c in cleaners]))
+    return photos
+
+
+def above(boxes, min_score):
+    """The boxes the detector would have given with this score threshold."""
+    return boxes[boxes[:, 4] >= min_score]
+
+
+def hits_per_threshold(truth, raw, clean, thresholds):
+    """Return one (people found, false alarms) row per threshold, for one photo."""
+    rows, last_size = [], None
+    for min_score in thresholds:
+        # Cut first, then merge, because that is the order used on a real dive.
+        kept_raw, kept_clean = above(raw, min_score), above(clean, min_score)
+        size = len(kept_raw), len(kept_clean)
+        if size != last_size:   # same size means the same boxes, so the last count still holds
+            hits = count_hits(as_array(merge(kept_raw, kept_clean)), truth)
+            last_size = size
+        rows.append(hits)
+    return np.array(rows)
+
+
+def score(photos, all_settings, thresholds):
+    """Return one result row for every view, setting and threshold."""
+    people = sum(len(truth) for truth, _, _ in photos)
     if people == 0:
         raise SystemExit("no labelled people found, so there is nothing to measure")
+    rows = []
 
-    def row(mode, hits, settings):
-        return {"mode": mode, "recall": hits[0] / people,
-                "false_per_frame": hits[1] / frames, **settings}
+    def add(mode, settings, hits):
+        for min_score, (found, false) in zip(thresholds, hits):
+            rows.append({"mode": mode, **settings, "min_score": min_score,
+                         "recall": found / people, "false_per_frame": false / len(photos)})
 
-    rows = [row("raw", raw_hits, {})]
+    # Merging with no boxes changes nothing, so one function scores all three views.
+    add("raw", {}, sum(hits_per_threshold(truth, raw, NO_BOXES, thresholds)
+                       for truth, raw, _ in photos))
     for i, settings in enumerate(all_settings):
-        rows.append(row("clean", clean_hits[i], settings))
-        rows.append(row("raw+clean", both_hits[i], settings))
+        add("clean", settings, sum(hits_per_threshold(truth, NO_BOXES, cleans[i], thresholds)
+                                   for truth, _, cleans in photos))
+        add("raw+clean", settings, sum(hits_per_threshold(truth, raw, cleans[i], thresholds)
+                                       for truth, raw, cleans in photos))
     return rows
 
 
-def choose(rows, max_false):
-    """Most people found, among settings with an acceptable number of false alarms.
+def choose(rows, mode, max_false):
+    """The row of this view that finds the most people within the false-alarm limit.
     Ties go to fewer false alarms, then to the settings closest to the defaults."""
     defaults = {"gain_max": GAIN_MAX, "clip_limit": CLIP_LIMIT, "alpha": ALPHA}
 
     def rank(r):
-        unchanged = sum(r[name] == value for name, value in defaults.items())
+        unchanged = sum(r.get(name) == value for name, value in defaults.items())
         return r["recall"], -r["false_per_frame"], unchanged
 
-    allowed = [r for r in rows if r["mode"] == "raw+clean" and r["false_per_frame"] <= max_false]
+    allowed = [r for r in rows if r["mode"] == mode and r["false_per_frame"] <= max_false]
     return max(allowed, key=rank, default=None)
 
 
@@ -179,10 +206,11 @@ def main():
     parser.add_argument("folder")
     parser.add_argument("--simulate", action="store_true", help="photos are from dry land")
     parser.add_argument("--murks", type=float, nargs="+", default=[0.1, 0.3, 0.5])
-    parser.add_argument("--max-false", type=float, default=0.5,
-                        help="most false alarms per frame you will accept")
+    parser.add_argument("--max-false", type=float, default=MAX_FALSE,
+                        help="most false alarms per photo you will accept")
     parser.add_argument("--limit", type=int, default=0, help="use only this many photos")
     add_detector_options(parser)
+    parser.set_defaults(min_score=LOWEST_SCORE)   # here it is only the lowest threshold to try
     args = parser.parse_args()
 
     folder = Path(args.folder).resolve()
@@ -201,33 +229,37 @@ def main():
     except (OSError, ValueError, cv2.error) as error:
         parser.error(str(error))
     clips = load_clips(folder, args.simulate, args.murks, args.person_class, args.limit)
-    rows = evaluate(clips, detector, all_settings)
+    photos = detect_all(clips, detector, all_settings)
+    thresholds = np.arange(args.min_score, 0.95, 0.01).round(2).tolist()
+    rows = score(photos, all_settings, thresholds)
 
     Path("runs").mkdir(exist_ok=True)
     with open("runs/tune.csv", "w", newline="") as file:
-        writer = csv.DictWriter(file, ["mode", "gain_max", "clip_limit", "alpha",
+        writer = csv.DictWriter(file, ["mode", "gain_max", "clip_limit", "alpha", "min_score",
                                        "recall", "false_per_frame"])
         writer.writeheader()
         writer.writerows(rows)
 
-    def show(row):
-        return f"finds {row['recall']:.1%} of people, {row['false_per_frame']:.2f} false alarms per frame"
+    best = {mode: choose(rows, mode, args.max_false) for mode in MODES}
+    if None in best.values():
+        raise SystemExit(f"no threshold keeps every view within {args.max_false} false alarms per "
+                         "photo. See runs/tune.csv, then raise --max-false.")
+    print(f"most people found with at most {args.max_false} false alarms per photo:")
+    for mode, row in best.items():
+        print(f"  {mode:10} {row['recall']:6.1%} of people, {row['false_per_frame']:.3f} "
+              f"false alarms, score above {row['min_score']}")
 
-    print(f"raw only:   {show(rows[0])}")
-    best = choose(rows, args.max_false)
-    if best is None:
-        raise SystemExit(f"every setting gives over {args.max_false} false alarms per frame. "
-                         "See runs/tune.csv, then raise --min-score or --max-false.")
-    settings = {k: best[k] for k in ("gain_max", "clip_limit", "alpha")}
-    print(f"raw+clean:  {show(best)}")
-    print(f"settings:   {settings}")
-    if best["recall"] <= rows[0]["recall"]:
+    both = best["raw+clean"]   # the view the robot uses
+    settings = {k: both[k] for k in ("gain_max", "clip_limit", "alpha")}
+    print(f"raw+clean settings: {settings}")
+    if both["recall"] <= best["raw"]["recall"]:
         print("Cleaning found nobody extra here. It may not be worth its cost.")
     Path("runs/best.json").write_text(json.dumps(
-        {"settings": settings, "recall": best["recall"],
-         "false_per_frame": best["false_per_frame"], "raw_recall": rows[0]["recall"],
+        {"settings": settings, "min_score": both["min_score"], "recall": both["recall"],
+         "false_per_frame": both["false_per_frame"], "raw_recall": best["raw"]["recall"],
          "simulated": args.simulate}, indent=2))
     print("saved runs/tune.csv and runs/best.json")
+    print(f"live.watch doesn't read the threshold: give it --min-score {both['min_score']}")
 
 
 if __name__ == "__main__":

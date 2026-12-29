@@ -39,3 +39,23 @@ people), default cleaning.
 Two extra boxes in total: one real person, one false alarm. This fixes a rare bug and doesn't raise the
 score. Thresholds were picked on these same photos. This run differs slightly from the table above (24.5%
 and 18.6% for raw + cleaned). We haven't found out why.
+
+## Fair comparison with the new `tune.py`, 2026-12-29
+
+YOLOX-Nano, ready-made, all 1,143 validation photos (1,782 people), nine cleaning settings. Each view
+has its own score threshold, giving at most 0.1 false alarms per photo.
+
+| View | Found | False alarms per photo | Score above |
+|---|---|---|---|
+| Raw | 16.9% | 0.094 | 0.32 |
+| Cleaned, best setting | **20.3%** | 0.100 | 0.40 |
+| Raw + cleaned, best setting | 20.1% | 0.098 | 0.48 |
+| Cleaned, default setting | 19.6% | 0.096 | 0.39 |
+| Raw + cleaned, default setting | 19.1% | 0.100 | 0.46 |
+
+Best setting: `gain_max` 2.5, `clip_limit` 4.0 (default 2.0). Settings and thresholds were picked on these
+same photos, so expect a little less on new ones. One scene, barbados_scuba_002, has 1,406 of the 1,782
+people, so these numbers mostly describe that scene.
+
+**The stricter threshold costs raw detections.** Going from raw at 0.32 to raw + cleaned (best) at 0.48
+finds 97 new people and loses 40. `merge` never drops a raw box, but the higher threshold does.

@@ -7,7 +7,7 @@ One step at a time. A step is done when its tests pass and the user can explain 
 1. [x] **`tune.py`: read `index.jsonl`.** It used to look for .txt labels and skip every photo.
 2. [x] **`pipeline.py`: one raw box matches one cleaned box.** It used to drop one of two people who
        overlap by half or more.
-3. [ ] **`tune.py`: compare fairly.** Try many score thresholds and compare people found at the
+3. [x] **`tune.py`: compare fairly.** It tries many score thresholds and compares people found at the
        same false-alarm rate.
 4. [ ] **`quality.py`: honest trust score.** "Medium" views find fewer people than "low" ones. Until
        fixed, show "NOTHING SEEN: people may be missed" on every such view.
