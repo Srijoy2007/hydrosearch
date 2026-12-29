@@ -9,8 +9,8 @@ One step at a time. A step is done when its tests pass and the user can explain 
        overlap by half or more.
 3. [x] **`tune.py`: compare fairly.** It tries many score thresholds and compares people found at the
        same false-alarm rate.
-4. [ ] **`quality.py`: honest trust score.** "Medium" views find fewer people than "low" ones. Until
-       fixed, show "NOTHING SEEN: people may be missed" on every such view.
+4. [x] **`quality.py`: honest trust score.** No picture measurement predicts misses, so it says only
+       "usable" or "poor", and every status without a person says "people may be missed".
 5. [ ] **Fix "nobody" photos that show the cameraman's hand** (decision 18). Must come before 6.
 6. [ ] **Train YOLOX-Nano** on the train split.
 7. [ ] Compare raw, cleaned and combined again with the trained model. Keep only what earns its cost.
@@ -18,6 +18,11 @@ One step at a time. A step is done when its tests pass and the user can explain 
        measured on 1,500 of the 2,714 photos, so score the old model on all of them too.
 9. [ ] Measure speed on the Raspberry Pi 5.
 10. [ ] Tub test: marker, clay in measured steps, 20, 50 and 100 cm.
+
+## Before the first water test
+1. [ ] **`watch.py`: save the raw camera video**, so the test also gives us training footage.
+2. [ ] Browser view: live feed, clear alert, record button.
+3. [ ] USB camera, waterproof housing, clothed dummy, marker.
 
 ## Prompt to action: GR00T or pi
 Built end to end with the real model. No stand-in policy at any point.

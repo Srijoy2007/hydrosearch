@@ -22,6 +22,8 @@ number → commit → `git tag -a v0.2.0 -m "what changed"`.
 - `tune` reads the true boxes from `index.jsonl`, so it works on our prepared photos
 - `tune` tries every score threshold and compares raw, cleaned and combined views at the same
   false-alarm limit, 0.1 per photo by default. `runs/tune.csv` has a new `min_score` column
+- The view is now only "usable" or "poor". Every status without a person says "people may be missed".
+  This changes the `status` text in the log
 - `merge` keeps two overlapping people as two. Each raw box pairs with one cleaned box at most
 
 ## 0.1.0, 2026-12-29

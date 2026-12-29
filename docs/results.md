@@ -59,3 +59,29 @@ people, so these numbers mostly describe that scene.
 
 **The stricter threshold costs raw detections.** Going from raw at 0.32 to raw + cleaned (best) at 0.48
 finds 97 new people and loses 40. `merge` never drops a raw box, but the higher threshold does.
+
+## Can the picture tell us when people are missed? 2026-12-29
+
+YOLOX-Nano, ready-made, raw view, score above 0.3, only photos with people. Train is a sample of about
+100 photos per scene (1,236 photos, 2,329 people). Val is all 1,091 photos with people (1,782 people).
+
+| Old level | Found, train | Found, val |
+|---|---|---|
+| High | 33% | 53% |
+| Medium | 20% | 10% |
+| Low | 8% (37 people) | 17% |
+
+"Within a scene" is the middle value over scenes: the chance that a found person's photo measures higher
+than a missed person's. 0.50 is a coin flip.
+
+| Measurement | Train | Val |
+|---|---|---|
+| Trust score | 0.52 | 0.51 |
+| Contrast | 0.55 | 0.61 |
+| Brightness | 0.46 | 0.48 |
+| Colour left | 0.49 | 0.53 |
+| Edges | 0.49 | 0.51 |
+| Local contrast | 0.52 | 0.61 |
+
+**No.** The old score mostly told easy places from hard ones. New limits would not fix that, so we now
+say only "usable" or "poor", and always warn that people may be missed.

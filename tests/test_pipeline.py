@@ -1,7 +1,7 @@
 import numpy as np
 from samples import BOX, FAR, scene
 
-from hydrosearch.live.pipeline import Seeker, merge
+from hydrosearch.live.pipeline import CANNOT_SEE, NOTHING_SEEN, PERSON, Seeker, merge
 from hydrosearch.vision.detect import NO_BOXES
 
 
@@ -29,11 +29,16 @@ def test_raw_detection_survives_a_broken_cleaner():
     def broken(photo):
         raise RuntimeError("broken")
     result = Seeker(lambda photo: BOX, broken)(scene())
-    assert result.status == "PERSON"
+    assert result.status == PERSON
 
 
 def test_bad_view_is_not_reported_as_nothing_seen():
     black = np.zeros((64, 64, 3), np.uint8)
     seeker = Seeker(lambda photo: NO_BOXES)
-    assert seeker(black).status == "CANNOT SEE"
-    assert Seeker(lambda photo: NO_BOXES)(scene()).status == "NOTHING SEEN"
+    assert seeker(black).status == CANNOT_SEE
+    assert Seeker(lambda photo: NO_BOXES)(scene()).status == NOTHING_SEEN
+
+
+def test_every_status_without_a_person_carries_the_warning():
+    for status in (NOTHING_SEEN, CANNOT_SEE):
+        assert "people may be missed" in status

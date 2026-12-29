@@ -1,7 +1,8 @@
-"""How far can we trust this frame? A 0-1 score plus the main reason.
+"""Is this frame too dark or too murky to look at? A 0-1 score plus the main reason.
 
-This measures the VIEW, not whether a person is there. The limits below were set
-on simulated water, so check them again on real footage.
+"poor" is a warning. "usable" is NOT a promise that people will be found: on real photos the
+detector misses many people in good-looking views, and this score can't tell which ones
+(docs/results.md). The limits below were set on simulated water.
 """
 from typing import NamedTuple
 
@@ -12,11 +13,12 @@ import numpy as np
 CONTRAST = (5.0, 30.0)      # spread of lightness, in 0-255 units
 BRIGHTNESS = (15.0, 60.0)   # average lightness
 COLOUR = (0.0, 0.5)         # weakest colour / strongest colour
+POOR = 0.35                 # a score below this is a poor view
 
 
 class Quality(NamedTuple):
     score: float
-    level: str    # "high", "medium" or "low"
+    level: str    # "usable" or "poor"
     reason: str   # what limits the view most
 
 
@@ -43,7 +45,4 @@ def assess(photo):
     else:
         reason = min(parts, key=parts.get)
     score = min(parts.values())   # one bad thing is enough to spoil the view
-
-    if score >= 0.7:
-        return Quality(score, "high", "clear view" if score > 0.95 else reason)
-    return Quality(score, "medium" if score >= 0.35 else "low", reason)
+    return Quality(score, "poor" if score < POOR else "usable", reason)

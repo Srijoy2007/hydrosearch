@@ -10,6 +10,11 @@ from hydrosearch.vision.quality import Quality, assess
 
 logger = logging.getLogger(__name__)
 
+# The warning is part of the status, so no screen or log can show one without the other.
+PERSON = "PERSON"
+NOTHING_SEEN = "NOTHING SEEN: people may be missed"
+CANNOT_SEE = "CANNOT SEE: people may be missed"
+
 
 class Detection(NamedTuple):
     box: tuple      # x, y, width, height
@@ -21,7 +26,7 @@ class Result(NamedTuple):
     detections: list
     quality: Quality
     cleaned: np.ndarray
-    status: str     # "PERSON", "NOTHING SEEN" or "CANNOT SEE"
+    status: str     # PERSON, NOTHING_SEEN or CANNOT_SEE
 
 
 def merge(raw, clean, same=0.5):
@@ -70,9 +75,9 @@ class Seeker:
         detections = merge(raw, clean)
 
         if detections:
-            status = "PERSON"
-        elif quality.level == "low":
-            status = "CANNOT SEE"      # very different from "nobody is there"
+            status = PERSON
+        elif quality.level == "poor":
+            status = CANNOT_SEE
         else:
-            status = "NOTHING SEEN"
+            status = NOTHING_SEEN
         return Result(detections, quality, cleaned, status)

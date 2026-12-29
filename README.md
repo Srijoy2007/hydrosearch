@@ -35,7 +35,7 @@ delete the link and run `python -m hydrosearch.data.fetch` then `python -m hydro
     ├── vision/     one picture at a time
     │   ├── clean.py      fixes colour and contrast
     │   ├── simulate.py   makes a dry-land photo look underwater
-    │   ├── quality.py    trust score. Not reliable yet
+    │   ├── quality.py    warns when the view is poor. Cannot predict misses
     │   └── detect.py     finds people
     ├── live/       a running dive
     │   ├── pipeline.py   combines raw and cleaned detections

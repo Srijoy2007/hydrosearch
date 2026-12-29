@@ -15,7 +15,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from hydrosearch.live.pipeline import Seeker
+from hydrosearch.live.pipeline import CANNOT_SEE, PERSON, Seeker
 from hydrosearch.vision.clean import Cleaner
 from hydrosearch.vision.detect import add_detector_options, make_detector
 from hydrosearch.vision.simulate import degrade
@@ -36,8 +36,10 @@ def draw(result):
                     cv2.FONT_HERSHEY_SIMPLEX, 0.5, RED, 1, cv2.LINE_AA)
 
     q = result.quality
-    text = f"{result.status} | view: {q.level} ({q.reason})"
-    colour = {"PERSON": RED, "CANNOT SEE": ORANGE}.get(result.status, WHITE)
+    text = f"{result.status} | view: {q.level}"
+    if q.level == "poor":
+        text += f" ({q.reason})"   # a reason only makes sense when something is wrong
+    colour = {PERSON: RED, CANNOT_SEE: ORANGE}.get(result.status, WHITE)
     bar = np.zeros((30, view.shape[1], 3), np.uint8)
     # Shrink the text on narrow video rather than cutting off the reason.
     width = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.55, 1)[0][0]
@@ -122,7 +124,7 @@ def main():
                         print("WARNING: cannot save video; the log is still being saved")
                 writer.write(view)
                 count += 1
-                people += result.status == "PERSON"
+                people += result.status == PERSON
                 if args.show:
                     cv2.imshow("hydrosearch", view)
                     if cv2.waitKey(1) & 0xFF == ord("q"):
