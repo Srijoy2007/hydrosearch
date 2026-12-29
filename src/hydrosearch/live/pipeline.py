@@ -5,7 +5,7 @@ from typing import NamedTuple
 import numpy as np
 
 from hydrosearch.vision.clean import Cleaner
-from hydrosearch.vision.detect import iou
+from hydrosearch.vision.detect import NO_BOXES, iou
 from hydrosearch.vision.quality import Quality, assess
 
 logger = logging.getLogger(__name__)
@@ -29,17 +29,23 @@ def merge(raw, clean, same=0.5):
 
     Every raw box is always kept. Cleaning can add a person or raise a score, but
     there is no way for it to remove a person found in the raw photo.
+
+    Each raw box pairs with one cleaned box at most, so two people who overlap stay two.
     """
     found = [Detection(tuple(b[:4].tolist()), float(b[4]), "raw") for b in raw]
-    if len(clean) == 0:
-        return found
     overlap = iou(clean, raw)   # one row per clean box, one column per raw box
-    for box, row in zip(clean, overlap):
-        if len(row) and row.max() >= same:
-            i = int(row.argmax())
-            found[i] = found[i]._replace(
-                score=max(found[i].score, float(box[4])), source="both")
-        else:
+    pairs = [(overlap[c, r], c, r) for c in range(len(clean)) for r in range(len(raw))
+             if overlap[c, r] >= same]
+    paired_clean, paired_raw = set(), set()
+    for _, c, r in sorted(pairs, reverse=True):   # closest match first
+        if c in paired_clean or r in paired_raw:
+            continue
+        paired_clean.add(c)
+        paired_raw.add(r)
+        found[r] = found[r]._replace(score=max(found[r].score, float(clean[c][4])),
+                                     source="both")
+    for c, box in enumerate(clean):
+        if c not in paired_clean:
             found.append(Detection(tuple(box[:4].tolist()), float(box[4]), "clean"))
     return found
 
@@ -60,7 +66,7 @@ class Seeker:
         except Exception:
             # A fault in the extra path must not cost us the raw detections.
             logger.exception("cleaned path failed; using raw detections only")
-            cleaned, clean = photo, []
+            cleaned, clean = photo, NO_BOXES
         detections = merge(raw, clean)
 
         if detections:

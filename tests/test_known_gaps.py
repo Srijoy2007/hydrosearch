@@ -3,7 +3,6 @@ import json
 
 import cv2
 import numpy as np
-import pytest
 
 from hydrosearch.lab.tune import load_clips
 from hydrosearch.live.pipeline import merge
@@ -20,7 +19,6 @@ def test_tune_reads_the_prepared_set(tmp_path):
     assert np.allclose(clips[0][1], [[80, 30, 40, 40]])
 
 
-@pytest.mark.xfail(strict=True, reason="plan step 2: merge drops one of two overlapping people")
 def test_two_overlapping_people_are_both_kept():
     raw = np.array([[0, 0, 100, 200, 0.6]], np.float32)
     clean = np.array([[0, 0, 100, 200, 0.7], [30, 0, 100, 200, 0.65]], np.float32)

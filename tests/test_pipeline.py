@@ -16,6 +16,15 @@ def test_merge_names_the_source():
     assert [d.source for d in merge(NO_BOXES, FAR)] == ["clean"]
 
 
+def test_closest_boxes_pair_first():
+    # The first cleaned box overlaps the raw one enough, but the second fits it better.
+    raw = np.array([[0, 0, 100, 200, 0.5]], np.float32)
+    clean = np.array([[30, 0, 100, 200, 0.9], [0, 0, 100, 200, 0.6]], np.float32)
+    same_person, other = merge(raw, clean)
+    assert (same_person.source, other.source) == ("both", "clean")
+    assert np.isclose(same_person.score, 0.6) and np.isclose(other.score, 0.9)
+
+
 def test_raw_detection_survives_a_broken_cleaner():
     def broken(photo):
         raise RuntimeError("broken")

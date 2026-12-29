@@ -29,3 +29,5 @@ Every choice, why we made it, and what would change our mind. Newest at the bott
 | 23 | 2026-12-29 | Compare methods at the same false-alarm rate | Combining two views keeps every raw box, so at one threshold it nearly always looks better | Never |
 | 24 | 2026-12-29 | Four folders: `data`, `vision`, `live`, `lab`, with one-way imports | The robot can run without the experiment code, and each part can be explained alone | Version B adds `sensors` |
 | 25 | 2026-12-29 | One version number, in `__init__.py`, with a changelog and git tags | Every score can be traced to the code that made it | Never |
+| 26 | 2026-12-29 | Prompt-to-action uses a real GR00T or pi model, built end to end. No dummy or rule-based stand-in | The user wants only real, working parts in this project | Never |
+| 27 | 2026-12-29 | `merge` pairs the closest boxes first, and uses each box once | Two cleaned boxes could pair with one raw box, so one of two overlapping people vanished | Real footage shows one person often getting two boxes |
