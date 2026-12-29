@@ -10,26 +10,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+MODEL = "data/models/yolox_nano.onnx"
 NO_BOXES = np.zeros((0, 5), dtype=np.float32)
-
-
-class HogDetector:
-    """Built into OpenCV, no download. Trained on people STANDING on land, so it is
-    only for checking that the system runs. Do not rely on it for rescue."""
-
-    def __init__(self, min_score=0.3):
-        self.min_score = min_score
-        self.hog = cv2.HOGDescriptor()
-        self.hog.setSVMDetector(cv2.HOGDescriptor_getDefaultPeopleDetector())
-
-    def __call__(self, photo):
-        if photo.shape[0] < 128 or photo.shape[1] < 64:
-            return NO_BOXES   # smaller than the window HOG searches with
-        boxes, scores = self.hog.detectMultiScale(photo, winStride=(8, 8), scale=1.05)
-        if len(boxes) == 0:
-            return NO_BOXES
-        found = np.column_stack([boxes, np.ravel(scores)]).astype(np.float32)
-        return found[found[:, 4] >= self.min_score]
 
 
 def letterbox(photo, size):
@@ -110,7 +92,7 @@ def iou(a, b):
 
 
 def add_detector_options(parser):
-    parser.add_argument("--model", help=".onnx file; without it, basic HOG is used")
+    parser.add_argument("--model", default=MODEL, help=".onnx file")
     parser.add_argument("--kind", choices=["yolox", "yolov8"], default="yolox")
     parser.add_argument("--size", type=int, default=416, help="model input size")
     parser.add_argument("--min-score", type=float, default=0.3)
@@ -118,8 +100,4 @@ def add_detector_options(parser):
 
 
 def make_detector(args):
-    if args.model:
-        return YoloDetector(args.model, args.kind, args.size,
-                            args.min_score, args.person_class)
-    print("WARNING: no --model given. Using HOG, which only suits a quick test.")
-    return HogDetector(args.min_score)
+    return YoloDetector(args.model, args.kind, args.size, args.min_score, args.person_class)

@@ -10,7 +10,9 @@ A camera also gives runs/<name>_raw00.avi, _raw01.avi...: each frame before any 
 import argparse
 import csv
 import json
+import threading
 import time
+from contextlib import closing
 from pathlib import Path
 
 import cv2
@@ -22,21 +24,28 @@ from hydrosearch.vision.detect import add_detector_options, make_detector
 from hydrosearch.vision.simulate import degrade
 
 RED, ORANGE, WHITE = (0, 0, 255), (0, 165, 255), (255, 255, 255)
+LIVE_FPS = 10       # most camera frames we process in a second
+WIDEST = 1280       # larger pictures are shrunk to this width, or phone video takes far too long
 RAW_FRAMES = 5000   # start a new raw file after this many. Very large .avi files can break
 LOG_COLUMNS = ["frame", "seconds", "status", "people", "best_score", "sources",
                "quality", "reason", "scene_cut", "shift_blue", "shift_red",
                "gain_blue", "gain_green", "gain_red", "process_ms"]
 
 
-def draw(result):
-    """What the driver sees: cleaned photo, boxes and a status bar."""
+def draw_boxes(result):
+    """The cleaned photo with a box around each possible person."""
     view = result.cleaned.copy()
     for d in result.detections:
         x, y, w, h = (round(v) for v in d.box)
         cv2.rectangle(view, (x, y), (x + w, y + h), RED, 2)
         cv2.putText(view, f"person {d.score:.2f} ({d.source})", (x, max(15, y - 6)),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.5, RED, 1, cv2.LINE_AA)
+    return view
 
+
+def draw(result):
+    """What the driver sees: the boxes, with a status bar on top."""
+    view = draw_boxes(result)
     q = result.quality
     text = f"{result.status} | view: {q.level}"
     if q.level == "poor":
@@ -75,6 +84,128 @@ def open_raw(path, fps, frame):
     return writer
 
 
+class NewestFrame:
+    """Reads a camera in the background and hands over only its newest picture.
+
+    A camera can be faster than we are. Without this, old pictures queue up and the driver
+    sees the past.
+    """
+
+    def __init__(self, video):
+        self.video, self.frame, self.running = video, None, True
+        self.fresh = threading.Event()   # set when there is a picture nobody has taken yet
+        self.thread = threading.Thread(target=self._keep_reading, daemon=True)
+        self.thread.start()
+
+    def _keep_reading(self):
+        while self.running:
+            ok, frame = self.video.read()
+            if not ok:
+                self.running = False
+                break
+            self.frame = frame
+            self.fresh.set()
+        self.video.release()   # only the thread that reads may close the camera
+        self.fresh.set()
+
+    def read(self):
+        arrived = self.fresh.wait(timeout=5)
+        self.fresh.clear()
+        if not arrived or not self.running:
+            return False, None
+        return True, self.frame
+
+    def release(self):
+        self.running = False
+        self.thread.join(timeout=2)
+
+
+def open_video(source):
+    """Open a video file, a camera number or a phone's web address.
+
+    Returns (video, live, frames per second)."""
+    live = source.isdigit() or "://" in source
+    video = cv2.VideoCapture(int(source) if source.isdigit() else source)
+    if not video.isOpened():
+        video.release()
+        raise ValueError(f"cannot open: {source}")
+    if live:
+        return NewestFrame(video), True, LIVE_FPS
+    fps = video.get(cv2.CAP_PROP_FPS)
+    return video, False, fps if 1 <= fps <= 240 else 25.0
+
+
+def dive_name(source):
+    """A camera's name includes the time, so it never overwrites an earlier dive."""
+    if source.isdigit():
+        return f"camera{source}" + time.strftime("_%Y%m%d_%H%M%S")
+    if "://" in source:
+        return "phone" + time.strftime("_%Y%m%d_%H%M%S")
+    return Path(source).stem
+
+
+def shrink(frame):
+    h, w = frame.shape[:2]
+    if w <= WIDEST:
+        return frame
+    return cv2.resize(frame, (WIDEST, round(h * WIDEST / w)), interpolation=cv2.INTER_AREA)
+
+
+def run_dive(video, seeker, name, live, fps, every=1, change=None):
+    """Go through a video, save everything in runs/, and yield (seconds, frame, result) each time.
+
+    every=3 looks at one frame in three. change edits a frame before we look at it.
+    """
+    Path("runs").mkdir(exist_ok=True)
+    writer = raw_writer = None
+    count, started = 0, time.perf_counter()
+    try:
+        with open(Path("runs") / f"{name}_log.csv", "w", newline="") as file:
+            log = csv.writer(file)
+            log.writerow(LOG_COLUMNS)
+            while True:
+                start = time.perf_counter()
+                ok, frame = video.read()
+                if not ok:
+                    break
+                if live:   # a video file is already its own raw copy
+                    if count % RAW_FRAMES == 0:
+                        if raw_writer is not None:
+                            raw_writer.release()
+                        part = count // RAW_FRAMES
+                        raw_writer = open_raw(Path("runs") / f"{name}_raw{part:02}.avi",
+                                              fps, frame)
+                    raw_writer.write(frame)   # first, so nothing below can lose it
+                frame = shrink(frame)
+                if change is not None:
+                    frame = change(frame, count)
+
+                before = time.perf_counter()
+                result = seeker(frame)
+                ms = (time.perf_counter() - before) * 1000
+
+                seconds = start - started if live else count * every / fps
+                log.writerow(log_row(count, seconds, result, seeker.cleaner, ms))
+                file.flush()   # keep the log even if power is lost
+                view = draw(result)
+                if writer is None:
+                    writer = open_writer(Path("runs") / f"{name}_watch.mp4", "mp4v",
+                                         fps / every, view)
+                writer.write(view)
+                count += 1
+                yield seconds, frame, result
+
+                for _ in range(every - 1):
+                    video.grab()   # step over a frame without decoding it fully
+                if live:           # keep to LIVE_FPS, so saved video plays at the right speed
+                    time.sleep(max(0, start + 1 / fps - time.perf_counter()))
+    finally:   # also runs when whoever is reading stops early
+        video.release()
+        for each in (writer, raw_writer):
+            if each is not None:
+                each.release()
+
+
 def main():
     parser = argparse.ArgumentParser(description="Look for people in underwater video")
     parser.add_argument("source", help="video file, or a camera number such as 0")
@@ -88,84 +219,42 @@ def main():
     add_detector_options(parser)
     args = parser.parse_args()
 
-    live = args.source.isdigit()
-    if not live and not Path(args.source).is_file():
+    if not args.source.isdigit() and "://" not in args.source and not Path(args.source).is_file():
         parser.error(f"video not found: {args.source}")
     try:
         settings = json.loads(Path(args.settings).read_text())["settings"] if args.settings else {}
         cleaner = Cleaner(**settings, reset_on_cut=args.reset_on_cut)
         seeker = Seeker(make_detector(args), cleaner)
+        video, live, fps = open_video(args.source)
     except (OSError, ValueError, KeyError, TypeError, cv2.error) as error:
         parser.error(str(error))
 
-    video = cv2.VideoCapture(int(args.source) if live else args.source)
-    if not video.isOpened():
-        parser.error(f"cannot open: {args.source}")
-    if live:
-        video.set(cv2.CAP_PROP_BUFFERSIZE, 1)   # prefer new frames over old ones
-    fps = video.get(cv2.CAP_PROP_FPS)
-    fps = fps if 1 <= fps <= 240 else 25.0
+    def underwater(frame, number):
+        return degrade(frame, args.depth, args.distance, args.murk, seed=number)
 
-    name = f"camera{args.source}" if live else Path(args.source).stem
-    if live:
-        name += time.strftime("_%Y%m%d_%H%M%S")   # never overwrite an earlier dive
-    Path("runs").mkdir(exist_ok=True)
-    video_path, log_path = Path("runs") / f"{name}_watch.mp4", Path("runs") / f"{name}_log.csv"
-
-    writer = raw_writer = None
-    count, people, started = 0, 0, time.perf_counter()
+    name, count, people, quit_asked = dive_name(args.source), 0, 0, False
+    dive = run_dive(video, seeker, name, live, fps, change=underwater if args.simulate else None)
     try:
-        with open(log_path, "w", newline="") as file:
-            log = csv.writer(file)
-            log.writerow(LOG_COLUMNS)
-            while True:
-                ok, frame = video.read()
-                if not ok:
-                    if live:
-                        print("ERROR: camera stopped sending pictures")
-                    break
-                if live:   # a video file is already its own raw copy
-                    if count % RAW_FRAMES == 0:
-                        if raw_writer is not None:
-                            raw_writer.release()
-                        part = count // RAW_FRAMES
-                        raw_writer = open_raw(Path("runs") / f"{name}_raw{part:02}.avi",
-                                              fps, frame)
-                    raw_writer.write(frame)   # first, so nothing below can lose it
-                if args.simulate:
-                    frame = degrade(frame, args.depth, args.distance, args.murk, seed=count)
-
-                start = time.perf_counter()
-                result = seeker(frame)
-                ms = (time.perf_counter() - start) * 1000
-
-                seconds = time.perf_counter() - started if live else count / fps
-                log.writerow(log_row(count, seconds, result, cleaner, ms))
-                file.flush()   # keep the log even if power is lost
-                view = draw(result)
-                if writer is None:
-                    writer = open_writer(video_path, "mp4v", fps, view)
-                writer.write(view)
+        with closing(dive):   # closing finishes the saved files, however we leave
+            for _, _, result in dive:
                 count += 1
                 people += result.status == PERSON
                 if args.show:
-                    cv2.imshow("hydrosearch", view)
+                    cv2.imshow("hydrosearch", draw(result))
                     if cv2.waitKey(1) & 0xFF == ord("q"):
+                        quit_asked = True
                         break
     except KeyboardInterrupt:
+        quit_asked = True
         print("stopped")
-    finally:
-        video.release()
-        for each in (writer, raw_writer):
-            if each is not None:
-                each.release()
-        if args.show:
-            cv2.destroyAllWindows()
-
+    if args.show:
+        cv2.destroyAllWindows()
+    if live and not quit_asked:
+        print("ERROR: camera stopped sending pictures")
     if count == 0:
         raise SystemExit(f"no frames could be read from {args.source}")
     print(f"{count} frames, person seen in {people}")
-    print(f"saved {video_path} and {log_path}")
+    print(f"saved runs/{name}_watch.mp4 and runs/{name}_log.csv")
     if live:
         print(f"raw video: runs/{name}_raw*.avi")
 

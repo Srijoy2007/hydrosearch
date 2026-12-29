@@ -1,0 +1,92 @@
+HYDROSEARCH: HOW TO USE IT
+==========================
+
+This looks for people in underwater video and draws a red box around them.
+It is a TEST VERSION. It misses many people. Never use it to keep anyone safe.
+
+
+1. START IT
+-----------
+You need internet the first time only. The first start can take several minutes.
+
+If you got a ZIP file, extract it first. Do not run it from inside the ZIP.
+  Windows: right-click the ZIP, choose "Extract All".
+
+Windows
+  Double-click "Start on Windows".
+  If a blue box says "Windows protected your PC", click "More info", then
+  "Run anyway".
+
+Mac
+  Double-click "Start on Mac or Linux.command".
+  If the Mac blocks it: System Settings > Privacy & Security > scroll down >
+  "Open Anyway". Allow the camera if it asks.
+
+Linux
+  Open a terminal in this folder and run:  ./"Start on Mac or Linux.command"
+
+A black window opens, then a web page. Keep the black window open.
+When you are finished, press "Stop" on the page, then close the black window.
+
+
+2. TRY IT ON DRY LAND
+---------------------
+Press "Start camera". Stand back so your whole body is in the picture.
+You should see a red box around you. Press "Stop".
+
+
+3. CONNECT THE PHONE BY CABLE
+-----------------------------
+Some newer Android phones can do this with no app:
+  Plug in the USB cable, open the USB message on the phone, choose "Webcam".
+
+Other phones need a webcam app on BOTH the phone and the computer.
+DroidCam, Iriun and Camo are common ones. Follow the app's steps for USB.
+
+Then press "Start camera" on the page. If you see the wrong camera, press
+"Stop" and choose the next camera number.
+
+
+4. TEST IN WATER
+----------------
+A. Live, with the cable
+   Keep the phone's charging port, the cable and the opening of the pouch or
+   box ABOVE the water. Only the camera end goes below the surface.
+   A clear-bottomed box pressed onto the water works well.
+
+B. Fully underwater, no cable
+   Wi-Fi and Bluetooth do not work underwater, so record on the phone:
+   1. Seal the phone in a waterproof pouch. Test the pouch first with only
+      a paper towel inside, for 10 minutes.
+   2. Start recording, then put it in the water.
+   3. Afterwards, copy the video to the computer.
+   4. On the page, press "Choose a video".
+
+
+5. STAY SAFE
+------------
+- Run the laptop on its battery, not plugged into the wall. Keep it dry and
+  well away from the water.
+- Never plug a cable into a wet phone.
+- Never test alone. Someone who can swim must watch the water, not the screen.
+- Ask everyone in the picture before you film them.
+- Do not ask anyone to act out drowning or hold their breath. Use a clothed
+  dummy, or someone swimming normally.
+
+
+6. SEND THE RESULTS BACK
+------------------------
+Press "Open saved files" on the page. Send back everything in that folder.
+The videos show people, so share them only with the person who sent you this.
+
+Please also write down: how clear the water was, how far away the person was,
+and any time it missed someone or boxed something that was not a person.
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+"Could not open that camera"  Close other apps that use the camera, such as
+                              Zoom. Then try another camera number.
+Picture frozen                Check the cable. Press Stop, then start again.
+The page is empty             Is the black window still open? If not, start again.
+Anything else                 Send a photo of the black window.

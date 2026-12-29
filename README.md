@@ -20,6 +20,11 @@ delete the link and run `python -m hydrosearch.data.fetch` then `python -m hydro
 
 ## Run
 
+    .venv/bin/python -m hydrosearch.live.browser    # the driver's screen, in the web browser
+    .venv/bin/python -m hydrosearch.lab.pack        # a ZIP for someone who doesn't program
+
+The ZIP is `runs/HydroSearch.zip`. Its guide and start buttons come from `share/`.
+
     .venv/bin/python -m hydrosearch.vision.clean photo.jpg
     .venv/bin/python -m hydrosearch.vision.simulate dry_land_photo.jpg --depth 5 --distance 2 --murk 0.3
     .venv/bin/python -m hydrosearch.live.watch dive.mp4 --model data/models/yolox_nano.onnx
@@ -39,9 +44,12 @@ delete the link and run `python -m hydrosearch.data.fetch` then `python -m hydro
     │   └── detect.py     finds people
     ├── live/       a running dive
     │   ├── pipeline.py   combines raw and cleaned detections
-    │   └── watch.py      runs on video, shows the driver, writes a log
+    │   ├── watch.py      runs on video, shows the driver, writes a log
+    │   ├── browser.py    the same dive, shown as a web page
+    │   └── page.html     that page
     └── lab/        experiments on land, never on the robot
-        └── tune.py       picks cleaning settings by people found
+        ├── tune.py       picks cleaning settings by people found
+        └── pack.py       makes the ZIP to share
 
     tests/          one test file per module, plus known_gaps
     docs/           context, plan, maths, decisions, results

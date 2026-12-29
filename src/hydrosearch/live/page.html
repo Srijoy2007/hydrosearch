@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HydroSearch</title>
+<style>
+  :root { --ink:#12232b; --soft:#4d626c; --line:#c9d5da; --paper:#f3f6f7; --deep:#0b4a5e;
+          --red:#b3201a; --amber:#8a5200; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:17px/1.5 system-ui,sans-serif; color:var(--ink); background:var(--paper); }
+  main { max-width:1100px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:22px; margin:0; } h2 { font-size:19px; margin:0 0 6px; }
+  p { margin:0 0 12px; } .soft { color:var(--soft); }
+  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;
+           gap:12px; flex-wrap:wrap; }
+  .choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; }
+  button, .button { font:inherit; font-weight:600; padding:12px 18px; border-radius:8px;
+    border:1px solid var(--deep); background:var(--deep); color:#fff; cursor:pointer;
+    display:inline-block; }
+  button.plain { background:#fff; color:var(--deep); }
+  button:disabled { opacity:.5; cursor:default; }
+  :focus-visible, input[type=file]:focus-visible + label { outline:3px solid #e8a317;
+    outline-offset:2px; }
+  select, input[type=text] { font:inherit; padding:11px; border:1px solid var(--soft);
+    border-radius:8px; background:#fff; max-width:100%; }
+  input[type=file] { position:absolute; opacity:0; width:1px; height:1px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  details { margin-top:14px; } summary { cursor:pointer; color:var(--deep); }
+  details .row { margin-top:10px; }
+  #status { padding:16px 20px; border-radius:10px 10px 0 0; background:var(--ink); color:#fff; }
+  #status strong { font-size:26px; line-height:1.25; display:block; }
+  #status.person { background:var(--red); } #status.poor { background:var(--amber); }
+  #picture { display:block; width:100%; max-height:66vh; object-fit:contain; background:#000;
+    border-radius:0 0 10px 10px; min-height:200px; }
+  #picture.old { opacity:.35; }
+  progress { width:100%; height:12px; margin-top:12px; }
+  .bar { margin:14px 0 24px; }
+  #message { padding:14px 18px; border-radius:8px; background:#fff; border:2px solid var(--deep);
+    margin-bottom:16px; }
+  #message.bad { border-color:var(--red); }
+  #finds { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px;
+    padding:0; list-style:none; }
+  #finds img { width:100%; display:block; border-radius:8px; }
+  .safety { margin-top:28px; border-top:1px solid var(--line); padding-top:14px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>HydroSearch</h1>
+    <button class="plain" id="folder">Open saved files</button>
+  </header>
+
+  <div id="message" role="status" hidden></div>
+
+  <section id="choose" class="choices">
+    <div class="card">
+      <h2>Phone or webcam, live</h2>
+      <p class="soft">Connect the phone by cable first. If you see the wrong camera, press Stop and
+        try the next one.</p>
+      <div class="row">
+        <label for="camera">Camera</label>
+        <select id="camera"><option value="0">1</option><option value="1">2</option>
+          <option value="2">3</option><option value="3">4</option><option value="4">5</option></select>
+        <button id="start">Start camera</button>
+      </div>
+      <details>
+        <summary>My phone app shows a web address</summary>
+        <div class="row">
+          <label for="address">Address</label>
+          <input type="text" id="address" placeholder="192.168.1.5:8080" autocomplete="off">
+          <button id="connect">Connect</button>
+        </div>
+      </details>
+    </div>
+    <div class="card">
+      <h2>A video you recorded</h2>
+      <p class="soft">Use this when the phone was fully underwater. Copy the video to this computer,
+        then choose it here.</p>
+      <input type="file" id="file" accept="video/*,.mkv,.avi,.mov">
+      <label class="button" for="file">Choose a video</label>
+    </div>
+  </section>
+
+  <section id="dive" hidden>
+    <div id="status"><strong id="headline"></strong><span id="detail"></span></div>
+    <img id="picture" alt="Camera picture with a red box around each possible person">
+    <progress id="progress" max="1" hidden aria-label="How much of the video is done"></progress>
+    <div class="row bar">
+      <button id="stop">Stop</button>
+      <button id="again" hidden>Start another</button>
+      <button class="plain" id="swap" aria-pressed="false">Show original colours</button>
+      <span class="soft" id="clock"></span>
+    </div>
+    <h2>Possible people</h2>
+    <p class="soft" id="nofinds">None boxed so far. People may be missed.</p>
+    <ul id="finds"></ul>
+  </section>
+
+  <p class="soft safety"><strong>Test version, not a safety device.</strong> It misses many people,
+    even in clear water. Never rely on it to watch swimmers. Pictures stay on this computer.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let which = "boxes", shown = 0, loading = false, findCount = 0, home = true, copying = false;
+let lost = false;
+
+function say(text, bad) {
+  $("message").textContent = text; $("message").hidden = !text;
+  $("message").classList.toggle("bad", !!bad);
+}
+function clock(s) {
+  s = Math.floor(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+async function send(path, body) {
+  try {
+    const answer = await fetch(path, {method: "POST", body, headers: {"X-HydroSearch": "1"}});
+    const reply = await answer.json();
+    if (!answer.ok) { say(reply.error, true); return false; }
+    return true;
+  } catch { say("Can't reach HydroSearch. Is its black window still open?", true); return false; }
+}
+function openDive() {
+  home = false; shown = 0; findCount = 0; $("finds").replaceChildren();
+  $("picture").removeAttribute("src"); $("clock").textContent = "";
+}
+async function begin(path, body) {
+  say("Opening the picture...");
+  if (await send(path, body)) openDive();
+}
+$("start").onclick = () => begin("/camera", $("camera").value);
+$("connect").onclick = () => begin("/camera", $("address").value);
+$("file").onchange = async () => {
+  const file = $("file").files[0]; if (!file) return;
+  copying = true; say("Copying the video. A long one can take a minute...");
+  if (await send("/video?name=" + encodeURIComponent(file.name), file)) openDive();
+  copying = false; $("file").value = "";
+};
+$("stop").onclick = () => { $("stop").disabled = true; send("/stop"); };
+$("again").onclick = () => { home = true; say(""); draw({phase: "ready", finds: []}); };
+$("folder").onclick = () => send("/folder");
+$("swap").onclick = () => {
+  which = which === "boxes" ? "camera" : "boxes"; shown = -1;
+  $("swap").textContent = which === "boxes" ? "Show original colours" : "Show boxes";
+  $("swap").setAttribute("aria-pressed", which === "camera");
+};
+$("picture").onload = $("picture").onerror = () => { loading = false; };
+
+function draw(s) {
+  const busy = s.phase === "connecting" || s.phase === "running";
+  if (busy && home) openDive();              // the page was reloaded during a dive
+  $("choose").hidden = !home; $("dive").hidden = home;
+  document.querySelectorAll("#choose button, #file").forEach(b => b.disabled = copying);
+  if (home) return;
+  $("stop").hidden = !busy; $("again").hidden = busy;
+  if (!busy) $("stop").disabled = false;
+  say(s.message, s.phase === "error");
+
+  const old = s.phase === "running" && s.age > 2;
+  const person = s.status && s.people > 0;
+  let headline = s.status || "Waiting for the first picture", detail = "";
+  if (person) detail = s.people + (s.people === 1 ? " box." : " boxes.") +
+                       " There may be more people than the boxes show.";
+  else if (s.view === "poor") detail = "Poor view: " + s.reason + ".";
+  if (old) { headline = "PICTURE FROZEN"; detail = "Last picture " + Math.round(s.age) + " seconds ago."; }
+  if (!busy) {
+    headline = s.status ? "Stopped" : "No picture";
+    detail = s.status ? "This is the last picture, not live." : "";
+  }
+  $("headline").textContent = headline; $("detail").textContent = detail;
+  $("status").className = busy && !old ? (person ? "person" : s.view === "poor" ? "poor" : "") : "";
+  $("picture").classList.toggle("old", old);
+  $("progress").hidden = s.progress == null; if (s.progress != null) $("progress").value = s.progress;
+  if (s.seconds != null) $("clock").textContent = "Time " + clock(s.seconds);
+
+  if (s.number && s.number !== shown && !loading) {
+    loading = true; shown = s.number;
+    $("picture").src = "/picture/" + which + "?" + s.number;
+  }
+  $("nofinds").hidden = s.finds.length > 0;
+  for (; findCount < s.finds.length; findCount++) {
+    const item = document.createElement("li"), image = new Image(), time = clock(s.finds[findCount]);
+    image.src = "/find/" + findCount + "?" + s.finds[findCount];
+    image.alt = "Possible person at " + time;
+    item.append(image, time); $("finds").append(item);
+  }
+}
+async function loop() {
+  try {
+    const state = await (await fetch("/state")).json();
+    if (lost) { lost = false; say(""); }
+    draw(state);
+  } catch {
+    lost = true; say("HydroSearch has stopped. Close this page and start it again.", true);
+    $("headline").textContent = "NOT RUNNING"; $("detail").textContent = "This picture is old.";
+    $("status").className = ""; $("picture").classList.add("old");
+  }
+  setTimeout(loop, 100);
+}
+loop();
+</script>
+</body>
+</html>

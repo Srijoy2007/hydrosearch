@@ -21,7 +21,8 @@ One step at a time. A step is done when its tests pass and the user can explain 
 
 ## Before the first water test
 1. [x] **`watch.py`: save the raw camera video**, so the test also gives us training footage.
-2. [ ] Browser view: live feed, clear alert, record button.
+2. [x] Browser view and a ZIP for a friend who doesn't program. Still
+       to test: a real phone, and the Windows and Mac start buttons.
 3. [ ] USB camera, waterproof housing, clothed dummy, marker.
 
 ## Prompt to action: GR00T or pi

@@ -25,6 +25,10 @@ number → commit → `git tag -a v0.2.0 -m "what changed"`.
 - The view is now only "usable" or "poor". Every status without a person says "people may be missed".
   This changes the `status` text in the log
 - `watch` also saves the raw camera video, as `runs/<name>_raw00.avi` and so on
+- `live/browser.py`: the driver's screen as a web page, for a camera, a phone or a recorded video
+- `lab/pack.py` and `share/`: one ZIP with a guide and start buttons, for people who don't program
+- `watch` handles at most 10 camera frames a second, always the newest, and shrinks wide pictures
+- The HOG detector is gone. It crashed with OpenCV 5. `--model` now defaults to YOLOX-Nano
 - `merge` keeps two overlapping people as two. Each raw box pairs with one cleaned box at most
 
 ## 0.1.0, 2026-12-29
