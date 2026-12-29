@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hydrosearch"
+version = "0.1.0"
+description = "Finds people in underwater video and says how far to trust the view"
+requires-python = ">=3.11"
+# NOTE: Not the headless OpenCV. `watch --show` opens a window.
+dependencies = ["numpy>=2.0", "opencv-python>=4.10"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
