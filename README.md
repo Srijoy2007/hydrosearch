@@ -11,12 +11,14 @@ records everything.
 
 ## Results so far
 
-People found in 1,143 validation photos (1,782 people), at no more than 0.1 false alarms per photo:
+People found in 1,143 underwater and 949 dry-land validation photos, at no more than 0.1 false alarms
+per photo:
 
-| Model | People found |
-|---|---|
-| YOLOX-Nano, ready-made | 16.9% |
-| **YOLOX-Nano, trained on our underwater photos** | **84.8%** |
+| Model | Underwater | Dry land |
+|---|---|---|
+| YOLOX-Nano, ready-made | 16.9% | 53.5% |
+| YOLOX-Nano, trained on our underwater photos | 84.8% | 1.6% |
+| **YOLOX-Nano, trained on underwater and everyday photos** | **84.8%** | **36.9%** |
 
 These are validation scores, used to choose settings. The final test hasn't been run. Every score,
 including the bad ones, is in [docs/results.md](docs/results.md).
@@ -66,14 +68,14 @@ Run each with `.venv/bin/python -m`, and add `--help` to see its options.
 | `hydrosearch.lab.train` | Train the model. First run `uv sync --extra dev --extra train` (about 6 GB) |
 | `hydrosearch.lab.pack` | Make the ZIP to share |
 
-To use a model you trained, add `--model runs/train/best.onnx --min-score 0.5`.
+To use a model you trained, add `--model runs/train_land/best.onnx --min-score 0.5`.
 
 ## Folders
 
 ```
 hydrosearch/
 ├── src/hydrosearch/
-│   ├── data/      get the photos ready:   fetch, prepare
+│   ├── data/      get the photos ready:   fetch, prepare, land, library
 │   ├── vision/    one picture at a time:  clean, simulate, quality, detect
 │   ├── live/      a running dive:         pipeline, watch, browser
 │   └── lab/       work done on land:      tune, train, pack
@@ -94,12 +96,17 @@ without the lab code. `tests/test_structure.py` checks this.
 |---|---|---|
 | [VDD-C](https://doi.org/10.13020/6qrp-wy09), de Langis, Fulton and Sattar | Divers and swimmers | CC BY-SA 3.0 US |
 | [Underwater Drowning Detection](https://doi.org/10.6084/m9.figshare.29497235.v2) | Swimmers acting | **None stated: private use only** |
+| [COCO 2017](https://cocodataset.org) validation photos | Everyday people and rooms | Labels CC BY 4.0, photos vary |
+| [UATD](https://doi.org/10.6084/m9.figshare.21331143), Xie, Yang and Qiu | Sonar pictures with body models | CC BY 4.0 on the paper, none stated on the data |
+| [Diver detection](https://zenodo.org/records/10220989), Köken and Wehbe | Divers seen by camera and sonar | CC BY 4.0 |
 | [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX), Megvii | Starting model and network code | Apache 2.0 |
 
 ```sh
 .venv/bin/python -m hydrosearch.data.fetch yolox_nano    # only the model, 4 MB
-.venv/bin/python -m hydrosearch.data.fetch               # everything, about 10 GB
-.venv/bin/python -m hydrosearch.data.prepare             # build the training set
+.venv/bin/python -m hydrosearch.data.fetch               # everything, about 24 GB
+.venv/bin/python -m hydrosearch.data.prepare             # build the underwater set
+.venv/bin/python -m hydrosearch.data.land                # build the everyday set
+.venv/bin/python -m hydrosearch.data.library             # list everything in one database
 ```
 
 On the main computer, `data` is a link to `../agradut-vision/data`, and **`prepare` replaces the

@@ -26,6 +26,9 @@ number → commit → `git tag -a v0.2.0 -m "what changed"`.
   This changes the `status` text in the log
 - `watch` also saves the raw camera video, as `runs/<name>_raw00.avi` and so on
 - The browser page lists sightings, one per 10 seconds without a box, not "possible people"
+- `data/library.py`: one database of every camera and sonar picture, with fair splits
+- `docs/architecture.md`: a draft of the AI design for the final robot
+- `data/land.py`: prepares everyday COCO photos. Training mixes them in and reports a dry-land score
 - `lab/train.py`: trains YOLOX-Nano on our photos. Needs `uv sync --extra dev --extra train`
 - `lab/not_empty.txt`: 179 training photos wrongly labelled "nobody", which training skips
 - `live/browser.py`: the driver's screen as a web page, for a camera, a phone or a recorded video

@@ -42,3 +42,11 @@ Every choice, why we made it, and what would change our mind. Newest at the bott
 | 36 | 2026-12-29 | Copy the YOLOX 0.3.0 network into `lab/yolox`, and write our own training loop | The official package needs many old tools. Ours is one file we can explain | Never |
 | 37 | 2026-12-29 | Train on the drowning photos too | The user's choice: a private college project. The rule against publishing that model stays | We want to share the model |
 | 38 | 2026-12-29 | Training starts from the ready-made "person" detector | It starts at 17.0%, not at zero | Never |
+| 39 | 2026-12-29 | Mix everyday COCO photos into training, half made to look underwater | After underwater training alone, the model found 1.6% of people on land. Flood victims wear clothes | We have real flood photos |
+| 40 | 2026-12-29 | Use COCO's validation photos, one in five held back | The ready-made model never trained on them, so the dry-land score is fair. 1 GB, not 19 GB | We need more photos |
+| 41 | 2026-12-29 | Keep the epoch with the best average of the two scores | One score alone would let the other skill fade | Never |
+| 42 | 2026-12-30 | One SQLite file lists every picture. The pictures stay ordinary files | No server, one file, and training can ask for what it needs | Several people need it at once |
+| 43 | 2026-12-30 | No MinIO | It would run in Docker here, but saves no disk space, and its free edition is no longer maintained | We store pictures on another computer |
+| 44 | 2026-12-30 | Split the UATD sonar set ourselves, by recording session | Its own test pictures are nearly copies of its training ones | Never |
+| 45 | 2026-12-30 | The German lake is never used for training: day 1 is val, day 2 is test | It shows how we do in a new place | We have our own water |
+| 46 | 2026-12-30 | Predict misses from contrast left and size, not from murk x distance | It worked better in our test (docs/results.md) | The tub test disagrees |

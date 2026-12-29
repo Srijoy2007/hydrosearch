@@ -4,8 +4,11 @@
     python -m hydrosearch.lab.train
     python -m hydrosearch.lab.train --resume         # carry on after a stop
 
-After every epoch (one pass over the photos) it is scored on val, and the best model so far is kept
-as runs/train/best.onnx. It never opens the test photos.
+After every epoch (one pass over the photos) it is scored on the val photos, underwater and on land.
+The model with the best average of the two is kept as best.onnx. It never opens the test photos.
+
+Everyday photos from data/land are mixed in, half of them made to look underwater. Without them the
+model forgets what a clothed person close to the camera looks like. --no-land leaves them out.
 
 The drowning photos have no licence, so don't publish a model that learned from them.
 --no-drowning leaves them out.
@@ -29,9 +32,9 @@ from hydrosearch.lab.yolox.yolo_head import YOLOXHead
 from hydrosearch.lab.yolox.yolo_pafpn import YOLOPAFPN
 from hydrosearch.lab.yolox.yolox import YOLOX
 from hydrosearch.vision.detect import YoloDetector, decode_yolox, letterbox
+from hydrosearch.vision.simulate import degrade
 
-READY = Path("data/ready")
-OUT = Path("runs/train")
+READY, LAND = Path("data/ready"), Path("data/land")
 NOT_EMPTY = Path(__file__).with_name("not_empty.txt")
 SIZE = 416              # the network sees 416 x 416 pixels, as it will on the robot
 MOST_PEOPLE = 20        # room for this many people in one photo
@@ -42,13 +45,18 @@ GREY = (114, 114, 114)
 
 # ---------- photos ----------
 
+def read_index(folder, split):
+    """Index lines of one split, each with the full path of its photo."""
+    lines = [json.loads(text) for text in (folder / "index.jsonl").read_text().splitlines()]
+    return [{**x, "path": str(folder / x["file"])} for x in lines if x["split"] == split]
+
+
 def load_index(split, with_drowning):
-    """The photos to use, without the ones wrongly labelled "nobody"."""
+    """The underwater photos to use, without the ones wrongly labelled "nobody"."""
     if split == "test":
         raise ValueError("the test photos are for the final score only")
     skip = {line for line in NOT_EMPTY.read_text().splitlines() if not line.startswith("#")}
-    lines = [json.loads(text) for text in (READY / "index.jsonl").read_text().splitlines()]
-    return [x for x in lines if x["split"] == split and x["file"] not in skip
+    return [x for x in read_index(READY, split) if x["file"] not in skip
             and (with_drowning or x["source"] != "drowning")]
 
 
@@ -91,8 +99,11 @@ class Photos(Dataset):
         epoch, number = key
         rng = np.random.default_rng((self.seed, epoch, number))   # repeatable, new every epoch
         line = self.lines[number]
-        photo = cv2.imread(str(READY / line["file"]))
+        photo = cv2.imread(line["path"])
         boxes = to_pixels(line["boxes"], photo.shape).astype(np.float64)
+        if line["source"] == "land" and rng.random() < 0.5:
+            photo = degrade(photo, depth=rng.uniform(1, 8), distance=rng.uniform(0.5, 3),
+                            murk=rng.uniform(0.05, 0.5), seed=int(rng.integers(1 << 30)))
         photo, boxes = move(recolour(photo, rng), boxes, rng)   # the padding stays plain grey
         # YOLOX wants one row per person: class, middle x, middle y, width, height.
         target = np.zeros((MOST_PEOPLE, 5), np.float32)
@@ -169,11 +180,11 @@ class TorchDetector(YoloDetector):
 
 
 def evaluate(detector, lines):
-    """People found in val at no more than MAX_FALSE false alarms per photo, raw view."""
+    """People found at no more than MAX_FALSE false alarms per photo, raw view."""
     photos = []
     for i in range(0, len(lines), 32):
         some = lines[i:i + 32]
-        pictures = [cv2.imread(str(READY / line["file"])) for line in some]
+        pictures = [cv2.imread(line["path"]) for line in some]
         for line, picture, found in zip(some, pictures, detector.many(pictures)):
             photos.append((to_pixels(line["boxes"], picture.shape), found, []))
     return choose(score(photos, [], THRESHOLDS), "raw", MAX_FALSE)
@@ -227,17 +238,26 @@ def main():
     parser.add_argument("--limit", type=int, default=0, help="use only this many photos")
     parser.add_argument("--no-drowning", action="store_true",
                         help="leave out the photos that have no licence")
+    parser.add_argument("--no-land", action="store_true", help="leave out the everyday photos")
+    parser.add_argument("--out", type=Path, default=Path("runs/train"), help="where to save")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(0)
     train, val = (load_index(split, not args.no_drowning) for split in ("train", "val"))
+    vals = {"water": val}
+    if not args.no_land:
+        train, vals["land"] = train + read_index(LAND, "train"), read_index(LAND, "val")
     if args.limit:
-        train, val = train[::len(train) // args.limit + 1], val[::len(val) // args.limit + 1]
-    print(f"{len(train)} training photos, {len(val)} val photos, on {device}")
+        train = train[::len(train) // args.limit + 1]
+        vals = {name: v[::len(v) // args.limit + 1] for name, v in vals.items()}
+    print(f"{len(train)} training photos, val {({n: len(v) for n, v in vals.items()})}, on {device}")
 
-    OUT.mkdir(parents=True, exist_ok=True)
+    out = args.out
+    if (out / "last.pt").exists() and not args.resume:
+        parser.error(f"{out} holds an earlier run. Choose another --out, or --resume it.")
+    out.mkdir(parents=True, exist_ok=True)
     model = build_model().to(device)
     average = copy.deepcopy(model).eval()
     optimizer = build_optimizer(model, args.rate)
@@ -247,10 +267,10 @@ def main():
                         pin_memory=device == "cuda", persistent_workers=args.workers > 0,
                         multiprocessing_context="spawn" if args.workers else None)
     steps, first, step, best = args.epochs * len(order), 1, 0, -1.0
-    settings = {k: v for k, v in vars(args).items() if k not in ("resume", "workers")}
+    settings = {k: v for k, v in vars(args).items() if k not in ("resume", "workers", "out")}
 
     if args.resume:
-        saved = torch.load(OUT / "last.pt", map_location=device, weights_only=True)
+        saved = torch.load(out / "last.pt", map_location=device, weights_only=True)
         if saved["settings"] != settings:
             raise SystemExit(f"last.pt was made with other settings: {saved['settings']}")
         model.load_state_dict(saved["model"])
@@ -258,41 +278,42 @@ def main():
         optimizer.load_state_dict(saved["optimizer"])
         first, step, best = saved["epoch"] + 1, saved["step"], saved["best"]
     else:
-        with open(OUT / "log.csv", "w", newline="") as file:
-            csv.writer(file).writerow(["epoch", "loss", "found", "false_per_photo", "min_score",
-                                       "seconds"])
+        columns = [f"{name}_{what}" for name in vals for what in ("found", "false", "min_score")]
+        with open(out / "log.csv", "w", newline="") as file:
+            csv.writer(file).writerow(["epoch", "loss", *columns, "seconds"])
 
-    def record(epoch, loss, row, seconds):
-        with open(OUT / "log.csv", "a", newline="") as file:
-            csv.writer(file).writerow([epoch, f"{loss:.3f}", f"{row['recall']:.4f}",
-                                       f"{row['false_per_frame']:.4f}", row["min_score"],
-                                       f"{seconds:.0f}"])
-        print(f"epoch {epoch}: loss {loss:.2f}, finds {row['recall']:.1%} of people in val at "
-              f"{row['false_per_frame']:.3f} false alarms per photo, {seconds:.0f} s", flush=True)
+    def measure(epoch, loss, start):
+        """Score the averaged model, log it, and return the average of people found."""
+        detector = TorchDetector(average, device)
+        rows = {name: evaluate(detector, lines) for name, lines in vals.items()}
+        seconds = time.time() - start
+        numbers = [round(row[what], 4) for row in rows.values()
+                   for what in ("recall", "false_per_frame", "min_score")]
+        with open(out / "log.csv", "a", newline="") as file:
+            csv.writer(file).writerow([epoch, f"{loss:.3f}", *numbers, f"{seconds:.0f}"])
+        found = ", ".join(f"{name} {row['recall']:.1%}" for name, row in rows.items())
+        print(f"epoch {epoch}: loss {loss:.2f}, people found: {found}, {seconds:.0f} s", flush=True)
+        return sum(row["recall"] for row in rows.values()) / len(rows)
 
     if not args.resume:   # the ready-made model, measured the same way
-        start = time.time()
-        row = evaluate(TorchDetector(average, device), val)
-        record(0, float("nan"), row, time.time() - start)
-        best = row["recall"]
-        export(average, OUT / "best.onnx")
+        best = measure(0, float("nan"), time.time())
+        export(average, out / "best.onnx")
 
     for epoch in range(first, args.epochs + 1):
         start = time.time()
         order.epoch = epoch
         loss, step = train_epoch(model, average, optimizer, loader, step, steps, len(order),
                                  args.rate, device)
-        row = evaluate(TorchDetector(average, device), val)
-        record(epoch, loss, row, time.time() - start)
-        if row["recall"] > best:
-            best = row["recall"]
-            export(average, OUT / "best.onnx")
-        half = OUT / "last.pt.new"   # swapped in when complete, so a stop can't spoil it
+        found = measure(epoch, loss, start)
+        if found > best:
+            best = found
+            export(average, out / "best.onnx")
+        half = out / "last.pt.new"   # swapped in when complete, so a stop can't spoil it
         torch.save({"model": model.state_dict(), "average": average.state_dict(),
                     "optimizer": optimizer.state_dict(), "epoch": epoch, "step": step,
                     "best": best, "settings": settings}, half)
-        half.replace(OUT / "last.pt")
-    print(f"best: {best:.1%} of people in val. Saved as {OUT / 'best.onnx'}")
+        half.replace(out / "last.pt")
+    print(f"best average: {best:.1%} of people found. Saved as {out / 'best.onnx'}")
 
 
 if __name__ == "__main__":

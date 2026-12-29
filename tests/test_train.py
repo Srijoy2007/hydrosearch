@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 
@@ -56,3 +57,15 @@ def test_every_epoch_uses_each_photo_once_in_a_new_order():
         orders.append([n for batch in order for _, n in batch])
     assert sorted(orders[0]) == list(range(12))
     assert orders[0] != orders[1] and orders[0] == orders[2]
+
+
+def test_only_land_photos_are_made_to_look_underwater(tmp_path, monkeypatch):
+    path, calls = tmp_path / "a.png", []
+    cv2.imwrite(str(path), np.full((60, 80, 3), 200, np.uint8))
+    monkeypatch.setattr(train, "degrade", lambda photo, **options: calls.append(1) or photo)
+    for source, fewest, most in (("vddc", 0, 0), ("land", 10, 30)):
+        calls.clear()
+        photos = train.Photos([{"path": str(path), "source": source, "boxes": []}])
+        for epoch in range(40):
+            photos[(epoch, 0)]
+        assert fewest <= len(calls) <= most

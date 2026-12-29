@@ -113,3 +113,74 @@ People found per scene at the 0.1 limit, raw view:
   are real arms that nobody labelled.
 - Val has the same kind of divers and gear as train, and we picked the epoch on it, so expect less on
   new water. This is not the final test score.
+
+## Training with everyday photos added, 2026-12-29
+
+The first trained model missed a clothed person at a desk. This run adds 3,824 COCO photos to the 7,266
+underwater ones, half of them made to look underwater. 30 epochs, about 65 minutes. Best epoch: 29.
+Scored with OpenCV on the raw view, at no more than 0.1 false alarms per photo.
+
+| Model | Underwater (1,782 people) | Dry land (1,583 people) |
+|---|---|---|
+| Ready-made | 16.9% | **53.5%** |
+| Trained on underwater photos | **84.8%** | 1.6% |
+| Trained on both | **84.8%** | 36.9% |
+
+Dry-land people found, by how much of the photo they fill:
+
+| Size | People | Ready-made | Underwater only | Both |
+|---|---|---|---|---|
+| Under 1% | 641 | 20% | 0% | 4% |
+| 1% to 12.5% | 574 | 69% | 0% | 46% |
+| Over 12.5% | 368 | 89% | 7% | 79% |
+
+- **It costs nothing underwater.** By scene it gains a few people in two and loses a few in two.
+- **It still trails the ready-made model on land**, mostly on small, distant people.
+- **Cleaning hurts it less:** 73.7% on cleaned photos, was 60.5%. Raw + cleaned gives 85.0%, only 0.2
+  points more than raw, for about double the work.
+- At a score of 0.5 it finds 84.4% underwater with 0.090 false alarms per photo, and 37.0% on land
+  with 0.102.
+- Both val sets helped pick the epoch, so these are not final test scores.
+
+## A new place: the German lake, 2026-12-30
+
+439 pictures from "dfki lake day 1", which no model of ours trained on. At most 0.1 false alarms per
+photo. "Overlap" is how well a box must fit the true one to count.
+
+| Model | Lake, overlap 0.5 | Lake, overlap 0.3 | Usual val, overlap 0.5 |
+|---|---|---|---|
+| Ready-made | 8.7% | 18.7% | 17.6% |
+| Trained on underwater photos | 7.7% | 39.0% | 84.1% |
+| Trained on underwater and everyday photos | **23.5%** | **67.2%** | **84.3%** |
+
+- **Our 84.8% does not carry over to new water.** It usually finds the diver, but the box is too big or
+  takes in the table.
+- The everyday photos helped in a new place: 67.2% against 39.0%.
+- "dfki lake day 2" was scored once too, before we settled its use as test: 7.1% at overlap 0.5 for the
+  newest model. No setting was chosen from it.
+
+## UATD's own test is not fair, 2026-12-30
+
+About 9 in 10 of its test pictures (92% and 91%) look nearly the same as one of its training pictures
+(similarity above 0.9). So we split by recording session, told apart by the speed of sound in the water.
+Between our two sessions with bodies only 3 to 6% look alike (similarity above 0.95).
+
+## Can we predict when the camera misses somebody? 2026-12-30
+
+We added known amounts of murk (c x distance) to 678 held-back photos, and predicted misses in one scene
+from the other four. A lower Brier score is better. Every look contains a person. "Cleared" means the
+map would call the spot empty: chance below 3%, starting from 10%.
+
+| Predict from | Brier | Looks cleared | Person there but cleared |
+|---|---|---|---|
+| Nothing: silence means empty | - | all | 69% |
+| One fixed number | 0.221 | 0% | 0.0% |
+| Murk x distance (c x r) and size | 0.124 | 19% | 5.2% |
+| Contrast left in the picture and size | **0.096** | 21% | **3.5%** |
+
+- **The first idea failed as planned.** Murk x distance alone was wrong for scenes that were hazy
+  already: one pool fell to 11% found at c x r = 1, where the others kept 36 to 85%.
+- **Contrast and size worked better.** On untouched photos alone, people cleared by mistake fell from
+  25% to 10.2%. That is still too many. A cautious version gave 0.4%, but cleared only 15% of looks.
+- The murk is simulated, and size was read from the true box. In real use it must come from the sonar's
+  distance. A tub test has to confirm all of this.
