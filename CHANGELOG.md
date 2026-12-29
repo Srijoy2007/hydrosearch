@@ -26,6 +26,7 @@ number → commit → `git tag -a v0.2.0 -m "what changed"`.
   This changes the `status` text in the log
 - `watch` also saves the raw camera video, as `runs/<name>_raw00.avi` and so on
 - The browser page lists sightings, one per 10 seconds without a box, not "possible people"
+- The code is under the Apache 2.0 licence
 - GitHub runs the tests and lint on every push to `main`. The README has an example picture
 - `data/library.py`: one database of every camera and sonar picture, with fair splits
 - `docs/architecture.md`: a draft of the AI design for the final robot

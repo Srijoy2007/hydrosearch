@@ -50,3 +50,4 @@ Every choice, why we made it, and what would change our mind. Newest at the bott
 | 44 | 2026-12-30 | Split the UATD sonar set ourselves, by recording session | Its own test pictures are nearly copies of its training ones | Never |
 | 45 | 2026-12-30 | The German lake is never used for training: day 1 is val, day 2 is test | It shows how we do in a new place | We have our own water |
 | 46 | 2026-12-30 | Predict misses from contrast left and size, not from murk x distance | It worked better in our test (docs/results.md) | The tub test disagrees |
+| 47 | 2026-12-30 | Our code is public under Apache 2.0. Photos and trained models stay private | Others can build on it with credit, and it matches YOLOX | Never |

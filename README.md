@@ -2,6 +2,7 @@
 
 [![tests](https://github.com/Srijoy2007/hydrosearch/actions/workflows/tests.yml/badge.svg)](https://github.com/Srijoy2007/hydrosearch/actions/workflows/tests.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+[![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache%202.0-green)](LICENSE)
 ![Status: research prototype](https://img.shields.io/badge/status-research%20prototype-orange)
 
 **Finds people in underwater video, and is honest about what it can't see.**
@@ -159,5 +160,8 @@ photos for both repos**. Never commit the photos, or publish a model trained on 
 
 ## Licence
 
-No licence has been chosen for our own code yet, so please ask before reusing it. The YOLOX code in
-`src/hydrosearch/lab/yolox` is Apache 2.0, and its licence is in that folder.
+Our code is under the [Apache 2.0 licence](LICENSE). The YOLOX code in `src/hydrosearch/lab/yolox` is
+by Megvii, also Apache 2.0, with its own licence file in that folder.
+
+This doesn't cover the datasets, which keep the licences listed under [Data](#data), or the example
+picture above, which is CC BY 4.0.

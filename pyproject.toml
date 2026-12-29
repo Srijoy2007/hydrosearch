@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]   # the first to understand license = "..."
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,8 @@ name = "hydrosearch"
 dynamic = ["version"]
 description = "Finds people in underwater video and says how far to trust the view"
 requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "src/hydrosearch/lab/yolox/LICENSE"]
 # NOTE: Not the headless OpenCV. `watch --show` opens a window.
 dependencies = ["numpy>=2.0", "opencv-python>=4.10"]
 
