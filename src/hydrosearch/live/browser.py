@@ -33,7 +33,7 @@ VIDEO_TYPES = {".mp4", ".mov", ".m4v", ".avi", ".mkv", ".webm", ".3gp"}
 PORTS = range(8765, 8775)
 FILE_FPS = 10             # frames looked at for each second of a video file
 SPARE_SPACE = 2 * 10**9   # keep this many bytes free on the disk
-NEW_FIND_AFTER = 2.0      # seconds without a person before the next one counts as a new find
+NEW_FIND_AFTER = 10.0     # seconds without a box before the next one is a new sighting
 MOST_FINDS = 200
 
 
@@ -107,9 +107,13 @@ class Session:
                 count += 1
                 boxes = to_jpeg(draw_boxes(result))
                 if result.status == PERSON:
+                    # A sighting is a moment, not a person: we can't tell people apart.
+                    score = max(d.score for d in result.detections)
                     is_new = last_person is None or seconds - last_person > NEW_FIND_AFTER
                     if is_new and len(self.finds) < MOST_FINDS:
-                        self.finds.append((seconds, boxes))
+                        self.finds.append((seconds, score, boxes))
+                    elif not is_new and score > self.finds[-1][1]:
+                        self.finds[-1] = (seconds, score, boxes)   # keep the surest picture
                     last_person = seconds
                 self.pictures = {"boxes": boxes, "camera": to_jpeg(frame)}
                 self.latest = {
@@ -132,7 +136,7 @@ class Session:
     def state(self):
         return {"phase": self.phase, "message": self.message, **self.latest,
                 "age": time.monotonic() - self.changed,   # so the page never shows old as new
-                "finds": [seconds for seconds, _ in self.finds]}
+                "finds": [seconds for seconds, _, _ in self.finds]}
 
 
 def save_upload(stream, length, name):
@@ -203,7 +207,7 @@ class Handler(BaseHTTPRequestHandler):
         elif match := re.fullmatch(r"/find/(\d{1,4})", path):
             finds = session.finds
             if int(match[1]) < len(finds):
-                picture = finds[int(match[1])][1]
+                picture = finds[int(match[1])][2]
         if picture is None:
             return self.reply({"error": "not found"}, code=404)
         return self.reply(picture, "image/jpeg")

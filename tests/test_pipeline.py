@@ -42,3 +42,9 @@ def test_bad_view_is_not_reported_as_nothing_seen():
 def test_every_status_without_a_person_carries_the_warning():
     for status in (NOTHING_SEEN, CANNOT_SEE):
         assert "people may be missed" in status
+
+
+def test_two_overlapping_people_are_both_kept():
+    raw = np.array([[0, 0, 100, 200, 0.6]], np.float32)
+    clean = np.array([[0, 0, 100, 200, 0.7], [30, 0, 100, 200, 0.65]], np.float32)
+    assert len(merge(raw, clean)) == 2

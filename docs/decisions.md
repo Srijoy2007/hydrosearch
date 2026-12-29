@@ -38,3 +38,7 @@ Every choice, why we made it, and what would change our mind. Newest at the bott
 | 32 | 2026-12-29 | The browser view uses Python's own web server, and only this computer can reach it | Nothing more to install, and video of people stays private | The camera is on the robot and the picture comes up the tether |
 | 33 | 2026-12-29 | A phone is live by cable with its port above the water, or records underwater and is searched after | Wi-Fi and Bluetooth stop working underwater, and a cable breaks a pouch's seal | We have a proper waterproof camera |
 | 34 | 2026-12-29 | The shared ZIP holds only listed files | Private photos can't slip in by mistake | Never |
+| 35 | 2026-12-29 | Training skips 179 of the 606 "nobody" training photos | Checked by eye, they show hands, fins, divers or faces, or a shape that might be one. Settles decision 18 | We label the people in them |
+| 36 | 2026-12-29 | Copy the YOLOX 0.3.0 network into `lab/yolox`, and write our own training loop | The official package needs many old tools. Ours is one file we can explain | Never |
+| 37 | 2026-12-29 | Train on the drowning photos too | The user's choice: a private college project. The rule against publishing that model stays | We want to share the model |
+| 38 | 2026-12-29 | Training starts from the ready-made "person" detector | It starts at 17.0%, not at zero | Never |

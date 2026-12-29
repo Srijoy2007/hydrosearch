@@ -1,71 +1,118 @@
 # HydroSearch
 
-Finds people in underwater video and tells the driver how far to trust the view. It is the
-person-finding software for Agradut, a small tethered underwater rescue robot.
+**Finds people in underwater video, and is honest about what it can't see.**
 
-> Research prototype. "NOTHING SEEN" never means "nobody is there".
+HydroSearch is the person-finding software for Agradut, a small tethered robot that searches flood
+water too dangerous for divers. It boxes possible people, shows the driver a cleaned-up picture, and
+records everything.
 
-    camera frame --+--> detector ------------------+--> merge --> driver view + log
-                   +--> Cleaner --> detector ------+
-                   +--> trust score ---------------+
+> **Research prototype, not a safety device.** It misses people. "NOTHING SEEN" never means "nobody
+> is there".
 
-## Set up
+## Results so far
 
-    uv venv && uv pip install -e ".[dev]"
-    .venv/bin/pytest
+People found in 1,143 validation photos (1,782 people), at no more than 0.1 false alarms per photo:
 
-`data` is a link to `../agradut-vision/data`, so 11 GB isn't stored twice. On another computer,
-delete the link and run `python -m hydrosearch.data.fetch` then `python -m hydrosearch.data.prepare`.
-**While the link exists, `prepare` replaces the photos used by both repos.**
+| Model | People found |
+|---|---|
+| YOLOX-Nano, ready-made | 16.9% |
+| **YOLOX-Nano, trained on our underwater photos** | **84.8%** |
 
-## Run
+These are validation scores, used to choose settings. The final test hasn't been run. Every score,
+including the bad ones, is in [docs/results.md](docs/results.md).
 
-    .venv/bin/python -m hydrosearch.live.browser    # the driver's screen, in the web browser
-    .venv/bin/python -m hydrosearch.lab.pack        # a ZIP for someone who doesn't program
+## How it works
 
-The ZIP is `runs/HydroSearch.zip`. Its guide and start buttons come from `share/`.
+```mermaid
+flowchart LR
+    camera[Camera or video] --> raw[Find people]
+    camera --> clean[Clean the colours] --> again[Find people]
+    camera --> view[Is the view poor?]
+    raw --> merge[Merge the boxes]
+    again --> merge
+    merge --> screen[Driver's screen]
+    view --> screen
+    merge --> log[Video and log]
+```
 
-    .venv/bin/python -m hydrosearch.vision.clean photo.jpg
-    .venv/bin/python -m hydrosearch.vision.simulate dry_land_photo.jpg --depth 5 --distance 2 --murk 0.3
-    .venv/bin/python -m hydrosearch.live.watch dive.mp4 --model data/models/yolox_nano.onnx
-    .venv/bin/python -m hydrosearch.live.watch 0 --show --model data/models/yolox_nano.onnx
-    .venv/bin/python -m hydrosearch.lab.tune data/ready/val --limit 20 --model data/models/yolox_nano.onnx
+Cleaning can add a person but never remove one found in the raw picture.
+
+## Quick start
+
+You need [uv](https://docs.astral.sh/uv/) and the model file (see [Data](#data)).
+
+```sh
+uv sync --extra dev                                # set up
+.venv/bin/pytest                                   # check that it works
+.venv/bin/python -m hydrosearch.live.browser       # open the driver's screen
+```
+
+The page works with a webcam, a phone or a recorded video. Only your own computer can open it.
+
+**For someone who doesn't program:** `python -m hydrosearch.lab.pack` makes `runs/HydroSearch.zip`,
+with a plain guide and start buttons for Windows, Mac and Linux.
+
+## Commands
+
+Run each with `.venv/bin/python -m`, and add `--help` to see its options.
+
+| Command | What it does |
+|---|---|
+| `hydrosearch.live.browser` | The driver's screen, as a web page |
+| `hydrosearch.live.watch dive.mp4` | The same, in a plain window or without one |
+| `hydrosearch.vision.clean photo.jpg` | Clean one photo |
+| `hydrosearch.vision.simulate photo.jpg` | Make a dry-land photo look underwater |
+| `hydrosearch.lab.tune data/ready/val` | Compare raw, cleaned and combined views fairly |
+| `hydrosearch.lab.train` | Train the model. First run `uv sync --extra dev --extra train` (about 6 GB) |
+| `hydrosearch.lab.pack` | Make the ZIP to share |
+
+To use a model you trained, add `--model runs/train/best.onnx --min-score 0.5`.
 
 ## Folders
 
-    src/hydrosearch/
-    ├── data/       get the photos ready
-    │   ├── fetch.py      downloads the open data and checks it
-    │   └── prepare.py    makes the clean set, with a fair train, val and test split
-    ├── vision/     one picture at a time
-    │   ├── clean.py      fixes colour and contrast
-    │   ├── simulate.py   makes a dry-land photo look underwater
-    │   ├── quality.py    warns when the view is poor. Cannot predict misses
-    │   └── detect.py     finds people
-    ├── live/       a running dive
-    │   ├── pipeline.py   combines raw and cleaned detections
-    │   ├── watch.py      runs on video, shows the driver, writes a log
-    │   ├── browser.py    the same dive, shown as a web page
-    │   └── page.html     that page
-    └── lab/        experiments on land, never on the robot
-        ├── tune.py       picks cleaning settings by people found
-        └── pack.py       makes the ZIP to share
+```
+hydrosearch/
+├── src/hydrosearch/
+│   ├── data/      get the photos ready:   fetch, prepare
+│   ├── vision/    one picture at a time:  clean, simulate, quality, detect
+│   ├── live/      a running dive:         pipeline, watch, browser
+│   └── lab/       work done on land:      tune, train, pack
+│       └── yolox/     the YOLOX network, copied from the official code
+├── tests/         one test file per module
+├── share/         the guide and start buttons that go in the ZIP
+├── docs/          the plan, decisions, results and maths
+├── data/          photos and models   (not in git)
+└── runs/          recordings and trained models   (not in git)
+```
 
-    tests/          one test file per module, plus known_gaps
-    docs/           context, plan, maths, decisions, results
+`lab` may use `live`, and `live` may use `vision`, never the other way round. So the robot can run
+without the lab code. `tests/test_structure.py` checks this.
 
-**Who may import whom:** `lab` → `live` → `vision`. `data` stands alone. Never the other way round, so
-the robot can run without the lab code. `tests/test_structure.py` checks this.
+## Data
 
-**Coming later:** training goes in `lab/`. Sonar, depth and position get a new `sensors/` folder in
-version B. We make a folder when its first file exists, not before.
+| Data | Used for | Licence |
+|---|---|---|
+| [VDD-C](https://doi.org/10.13020/6qrp-wy09), de Langis, Fulton and Sattar | Divers and swimmers | CC BY-SA 3.0 US |
+| [Underwater Drowning Detection](https://doi.org/10.6084/m9.figshare.29497235.v2) | Swimmers acting | **None stated: private use only** |
+| [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX), Megvii | Starting model and network code | Apache 2.0 |
+
+```sh
+.venv/bin/python -m hydrosearch.data.fetch yolox_nano    # only the model, 4 MB
+.venv/bin/python -m hydrosearch.data.fetch               # everything, about 10 GB
+.venv/bin/python -m hydrosearch.data.prepare             # build the training set
+```
+
+On the main computer, `data` is a link to `../agradut-vision/data`, and **`prepare` replaces the
+photos for both repos**. Never commit the photos, or publish a model trained on the drowning set.
 
 ## Documents
 
-- [docs/context.md](docs/context.md): the whole project from zero. Read this first
-- [docs/plan.md](docs/plan.md): what to build next
-- [docs/maths.md](docs/maths.md): every formula and why it works
-- [docs/decisions.md](docs/decisions.md): every choice and its reason
-- [docs/results.md](docs/results.md): every score, including bad ones
-- [docs/design/](docs/design): diagrams of the long-term system
-- [CHANGELOG.md](CHANGELOG.md): what changed in each version, and how versions work
+| Read | For |
+|---|---|
+| [docs/context.md](docs/context.md) | The whole project from zero. Start here |
+| [docs/plan.md](docs/plan.md) | What is done and what comes next |
+| [docs/decisions.md](docs/decisions.md) | Every choice and its reason |
+| [docs/results.md](docs/results.md) | Every score |
+| [docs/maths.md](docs/maths.md) | Every formula and why it works |
+| [docs/design/](docs/design) | Diagrams of the long-term system |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version |

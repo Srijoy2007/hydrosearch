@@ -95,7 +95,9 @@
       <button class="plain" id="swap" aria-pressed="false">Show original colours</button>
       <span class="soft" id="clock"></span>
     </div>
-    <h2>Possible people</h2>
+    <h2>Sightings</h2>
+    <p class="soft">Moments when something was boxed as a person. The same person can appear more
+      than once, and some may not be people.</p>
     <p class="soft" id="nofinds">None boxed so far. People may be missed.</p>
     <ul id="finds"></ul>
   </section>
@@ -105,7 +107,7 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let which = "boxes", shown = 0, loading = false, findCount = 0, home = true, copying = false;
+let which = "boxes", shown = 0, loading = false, home = true, copying = false;
 let lost = false;
 
 function say(text, bad) {
@@ -124,7 +126,7 @@ async function send(path, body) {
   } catch { say("Can't reach HydroSearch. Is its black window still open?", true); return false; }
 }
 function openDive() {
-  home = false; shown = 0; findCount = 0; $("finds").replaceChildren();
+  home = false; shown = 0; $("finds").replaceChildren();
   $("picture").removeAttribute("src"); $("clock").textContent = "";
 }
 async function begin(path, body) {
@@ -181,12 +183,19 @@ function draw(s) {
     $("picture").src = "/picture/" + which + "?" + s.number;
   }
   $("nofinds").hidden = s.finds.length > 0;
-  for (; findCount < s.finds.length; findCount++) {
-    const item = document.createElement("li"), image = new Image(), time = clock(s.finds[findCount]);
-    image.src = "/find/" + findCount + "?" + s.finds[findCount];
-    image.alt = "Possible person at " + time;
-    item.append(image, time); $("finds").append(item);
-  }
+  s.finds.forEach((seconds, i) => {
+    let item = $("finds").children[i];
+    if (!item) {
+      item = document.createElement("li");
+      item.append(new Image(), document.createElement("span"));
+      $("finds").append(item);
+    }
+    if (item.dataset.time === String(seconds)) return;   // this picture is already shown
+    item.dataset.time = seconds;
+    item.firstChild.src = "/find/" + i + "?" + seconds;
+    item.firstChild.alt = "Possible person at " + clock(seconds);
+    item.lastChild.textContent = clock(seconds);
+  });
 }
 async function loop() {
   try {

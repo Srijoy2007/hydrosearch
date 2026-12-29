@@ -25,6 +25,9 @@ number → commit → `git tag -a v0.2.0 -m "what changed"`.
 - The view is now only "usable" or "poor". Every status without a person says "people may be missed".
   This changes the `status` text in the log
 - `watch` also saves the raw camera video, as `runs/<name>_raw00.avi` and so on
+- The browser page lists sightings, one per 10 seconds without a box, not "possible people"
+- `lab/train.py`: trains YOLOX-Nano on our photos. Needs `uv sync --extra dev --extra train`
+- `lab/not_empty.txt`: 179 training photos wrongly labelled "nobody", which training skips
 - `live/browser.py`: the driver's screen as a web page, for a camera, a phone or a recorded video
 - `lab/pack.py` and `share/`: one ZIP with a guide and start buttons, for people who don't program
 - `watch` handles at most 10 camera frames a second, always the newest, and shrinks wide pictures

@@ -64,6 +64,15 @@ SOURCES = {
         page="https://github.com/Megvii-BaseDetection/YOLOX",
         licence="Apache-2.0",
     ),
+    "yolox_nano_weights": Source(
+        url="https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/"
+            "yolox_nano.pth",
+        path="models/yolox_nano.pth",
+        size=7694953,
+        checksum="sha256:cd28f55fbbc1829f99d9ac9b38a16d259a22889739c8728ea877610201feff7b",
+        page="https://github.com/Megvii-BaseDetection/YOLOX",
+        licence="Apache-2.0",
+    ),
 }
 
 

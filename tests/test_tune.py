@@ -1,5 +1,7 @@
+import json
 from pathlib import Path
 
+import cv2
 import numpy as np
 from samples import BOX, FAR, scene
 
@@ -9,6 +11,7 @@ from hydrosearch.lab.tune import (
     detect_all,
     is_test,
     label_path,
+    load_clips,
     read_boxes,
     score,
 )
@@ -56,3 +59,14 @@ def test_no_choice_when_every_threshold_is_too_noisy():
 def test_test_set_is_protected():
     assert is_test(Path("/x/data/ready/test")) and is_test(Path("/x/data/ready/test/a.jpg"))
     assert not is_test(Path("/x/data/ready/val"))
+
+
+def test_tune_reads_the_prepared_set(tmp_path):
+    val = tmp_path / "ready" / "val"
+    val.mkdir(parents=True)
+    cv2.imwrite(str(val / "a.jpg"), np.zeros((100, 200, 3), np.uint8))
+    line = {"file": "val/a.jpg", "scene": "s", "split": "val", "boxes": [[0.4, 0.3, 0.6, 0.7]]}
+    (tmp_path / "ready" / "index.jsonl").write_text(json.dumps(line) + "\n")
+    clips = list(load_clips(val, False, [], 0, 0))
+    assert len(clips) == 1
+    assert np.allclose(clips[0][1], [[80, 30, 40, 40]])

@@ -74,3 +74,18 @@ def test_camera_source():
     for bad in ("file:///etc/passwd", "", "http://"):
         with pytest.raises(ValueError):
             camera_source(bad)
+
+
+def test_a_flickering_box_is_one_sighting_with_the_surest_picture(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    video_bytes(tmp_path)
+    scores = iter([0.5, 0, 0.9, 0, 0.6])   # one for each of the five frames
+
+    def detector(photo):
+        box = BOX.copy()
+        box[0, 4] = score = next(scores)
+        return box if score else box[:0]
+    monkeypatch.setattr("hydrosearch.live.pipeline.Cleaner.__call__", lambda self, photo: 1 / 0)
+    session = Session(detector)
+    session._dive(str(tmp_path / "made.avi"))
+    assert [(seconds, round(score, 1)) for seconds, score, _ in session.finds] == [(0.2, 0.9)]

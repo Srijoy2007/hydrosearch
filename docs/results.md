@@ -85,3 +85,31 @@ than a missed person's. 0.50 is a coin flip.
 
 **No.** The old score mostly told easy places from hard ones. New limits would not fix that, so we now
 say only "usable" or "poor", and always warn that people may be missed.
+
+## First training run, 2026-12-29
+
+YOLOX-Nano, 7,266 training photos (drowning photos included), 30 epochs in about 40 minutes on the RTX
+4050. Best epoch: 25. Scored on all 1,143 validation photos (1,782 people), saved model run by OpenCV.
+
+| Most false alarms per photo | Ready-made, raw | Trained, raw | Trained, cleaned | Trained, raw + cleaned |
+|---|---|---|---|---|
+| 0.02 | 7.6% | **71.0%** | 45.9% | 69.6% |
+| 0.05 | 12.6% | 80.3% | 54.9% | **80.6%** |
+| 0.1 | 16.9% | **84.8%** | 60.5% | 84.4% |
+| 0.2 | 22.8% | **87.5%** | 67.3% | 87.4% |
+
+People found per scene at the 0.1 limit, raw view:
+
+| Scene | People | Ready-made | Trained |
+|---|---|---|---|
+| barbados_scuba_002 | 1,406 | 122 | 1,197 |
+| pool_flipper_001 | 164 | 95 | 138 |
+| pool_scuba_001 | 89 | 25 | 59 |
+| pool_swimmer_003 | 123 | 59 | 117 |
+
+- **Cleaning now hurts, and combining adds nothing.** The model learned from uncleaned photos.
+- **It often takes the divers' underwater robot for a person.** By eye, that is a common false alarm.
+- About half of its 107 false alarms overlap a real person, with a box of the wrong size. A few others
+  are real arms that nobody labelled.
+- Val has the same kind of divers and gear as train, and we picked the epoch on it, so expect less on
+  new water. This is not the final test score.

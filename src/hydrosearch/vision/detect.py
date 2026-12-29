@@ -67,7 +67,10 @@ class YoloDetector:
             blob = cv2.dnn.blobFromImage(square, 1 / 255.0, swapRB=True)
             decode = decode_yolov8
         self.net.setInput(blob)
-        out = self.net.forward()[0]
+        return self.read(self.net.forward()[0], decode, ratio)
+
+    def read(self, out, decode, ratio):
+        """Turn the network's numbers into boxes on the original photo."""
         centre, wh, scores = decode(out, self.size, self.person_class)
 
         keep = scores >= self.min_score

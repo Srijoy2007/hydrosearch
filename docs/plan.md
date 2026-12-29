@@ -11,8 +11,9 @@ One step at a time. A step is done when its tests pass and the user can explain 
        same false-alarm rate.
 4. [x] **`quality.py`: honest trust score.** No picture measurement predicts misses, so it says only
        "usable" or "poor", and every status without a person says "people may be missed".
-5. [ ] **Fix "nobody" photos that show the cameraman's hand** (decision 18). Must come before 6.
-6. [ ] **Train YOLOX-Nano** on the train split.
+5. [x] **Skip "nobody" photos that show a person** (decision 35).
+6. [x] **Train YOLOX-Nano** on the train split. 84.8% of people found in val, was 17.0%.
+   - [ ] Train again with everyday photos added. It misses clothed people close to the camera.
 7. [ ] Compare raw, cleaned and combined again with the trained model. Keep only what earns its cost.
 8. [ ] Final score, once, on test. To beat: 0.541 AP50 on the drowning test. The 0.294 overall was
        measured on 1,500 of the 2,714 photos, so score the old model on all of them too.
