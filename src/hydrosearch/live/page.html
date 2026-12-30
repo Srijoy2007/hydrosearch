@@ -5,67 +5,136 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HydroSearch</title>
 <style>
-  :root { --ink:#12232b; --soft:#4d626c; --line:#c9d5da; --paper:#f3f6f7; --deep:#0b4a5e;
-          --red:#b3201a; --amber:#8a5200; }
-  * { box-sizing:border-box; }
+  /* Red means "possible person" and nothing else. Amber means "be careful". */
+  :root { --bg:#07090b; --panel:#101215; --raise:#1b1d20; --line:#2c2f33; --ink:#f4f5f6;
+          --soft:#a9adb3; --red:#e6352b; --amber:#e5a33b; --aqua:#a9dde8; color-scheme:dark;
+          --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace; }
+  * { box-sizing:border-box; min-width:0; }
   [hidden] { display:none !important; }
-  body { margin:0; font:17px/1.5 system-ui,sans-serif; color:var(--ink); background:var(--paper); }
-  main { max-width:1100px; margin:0 auto; padding:20px 16px 48px; }
-  h1 { font-size:22px; margin:0; } h2 { font-size:19px; margin:0 0 6px; }
-  p { margin:0 0 12px; } .soft { color:var(--soft); }
-  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;
-           gap:12px; flex-wrap:wrap; }
-  .choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; }
-  button, .button { font:inherit; font-weight:600; padding:12px 18px; border-radius:8px;
-    border:1px solid var(--deep); background:var(--deep); color:#fff; cursor:pointer;
-    display:inline-block; }
-  button.plain { background:#fff; color:var(--deep); }
-  button:disabled { opacity:.5; cursor:default; }
-  :focus-visible, input[type=file]:focus-visible + label { outline:3px solid #e8a317;
-    outline-offset:2px; }
-  select, input[type=text] { font:inherit; padding:11px; border:1px solid var(--soft);
-    border-radius:8px; background:#fff; max-width:100%; }
-  input[type=file] { position:absolute; opacity:0; width:1px; height:1px; }
+  body { margin:0; height:100dvh; padding:16px; display:flex; gap:12px; background:var(--bg);
+    color:var(--ink); font:16px/1.45 "IBM Plex Sans",system-ui,sans-serif; }
+  h1 { font-size:18px; margin:0; } h2 { font-size:18px; margin:0; } h3 { font-size:16px; margin:0; }
+  p { margin:0; } .soft { color:var(--soft); } .mono { font-family:var(--mono); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:22px; }
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-  details { margin-top:14px; } summary { cursor:pointer; color:var(--deep); }
-  details .row { margin-top:10px; }
-  #status { padding:16px 20px; border-radius:10px 10px 0 0; background:var(--ink); color:#fff; }
-  #status strong { font-size:26px; line-height:1.25; display:block; }
-  #status.person { background:var(--red); } #status.poor { background:var(--amber); }
-  #picture { display:block; width:100%; max-height:66vh; object-fit:contain; background:#000;
-    border-radius:0 0 10px 10px; min-height:200px; }
+  .push { margin-left:auto; }
+
+  button, .button { font:inherit; font-weight:600; min-height:44px; padding:9px 18px;
+    border-radius:22px; border:1px solid var(--line); background:var(--raise); color:var(--ink);
+    cursor:pointer; }
+  button:hover, .button:hover { border-color:var(--soft); }
+  button.main, .button, button[aria-pressed=true] { background:#fff; color:#000; }
+  button:disabled { opacity:.5; cursor:default; }
+  :focus-visible, input[type=file]:focus-visible + label { outline:3px solid var(--aqua);
+    outline-offset:2px; }
+  select, input[type=text] { font:inherit; color:inherit; min-height:44px; padding:9px 12px;
+    border:1px solid var(--soft); border-radius:12px; background:var(--bg); max-width:100%; }
+  input[type=file] { position:absolute; opacity:0; width:1px; height:1px; }
+
+  #rail { flex:none; width:92px; padding:12px 6px; display:flex; flex-direction:column; gap:8px; }
+  #rail button { width:100%; padding:8px 0; border-radius:16px; font-size:13px;
+    border-color:transparent; }
+  #rail button:not([aria-pressed=true]) { background:none; }
+  #rail svg { display:block; margin:0 auto 2px; width:24px; height:24px; fill:none;
+    stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  #rail .push { margin:auto 0 0; }
+
+  main { flex:1; display:flex; flex-direction:column; gap:12px; }
+  header { padding:10px 16px; display:flex; align-items:center; gap:14px; }
+  #status { flex:1; padding:8px 18px; border-radius:20px; background:var(--raise);
+    display:flex; flex-wrap:wrap; align-items:baseline; gap:0 14px; }
+  #status strong { font-size:22px; }
+  #status.person { background:var(--red); color:#000; }
+  #status.poor { background:var(--amber); color:#000; }
+  #status.old { outline:2px dashed #fff; outline-offset:-4px; }
+  #message { padding:12px 18px; }
+  #message.bad { border:2px solid var(--amber); }
+
+  #choose { flex:1; overflow:auto; display:grid; gap:12px; align-content:start;
+    grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); }
+  #choose .panel { padding:22px; display:grid; gap:14px; align-content:start; }
+  summary { cursor:pointer; color:var(--aqua); } details .row { margin-top:12px; }
+
+  #view { flex:1; min-height:0; position:relative; overflow:hidden; background:#000; }
+  #picture { display:block; width:100%; height:100%; object-fit:contain; }
+  #picture:not([src]) { visibility:hidden; }
   #picture.old { opacity:.35; }
-  progress { width:100%; height:12px; margin-top:12px; }
-  .bar { margin:14px 0 24px; }
-  #message { padding:14px 18px; border-radius:8px; background:#fff; border:2px solid var(--deep);
-    margin-bottom:16px; }
-  #message.bad { border-color:var(--red); }
-  #finds { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px;
-    padding:0; list-style:none; }
-  #finds img { width:100%; display:block; border-radius:8px; }
-  .safety { margin-top:28px; border-top:1px solid var(--line); padding-top:14px; }
+  #tag { position:absolute; top:12px; left:12px; padding:7px 14px; border-radius:14px;
+    background:#101215e6; border:1px solid var(--line); }
+  #tag.still { background:var(--amber); color:#000; }
+  #tools { position:absolute; top:12px; right:12px; }
+
+  #time { padding:14px 18px; display:grid; gap:12px; }
+  #track { position:relative; height:44px; }
+  #track::before, #done { content:""; position:absolute; left:0; top:19px; height:6px;
+    border-radius:3px; background:#3b3e42; width:100%; }
+  #done { background:#fff; width:0; }
+  #ticks button { position:absolute; top:0; width:24px; height:44px; margin-left:-12px; padding:0;
+    border:0; background:none; }
+  #ticks button::before { content:""; display:block; width:7px; height:18px; margin:auto;
+    border-radius:4px; background:var(--red); }
+  #ticks button.now::before { outline:2px solid #fff; }
+  dl { margin:0; display:flex; flex-wrap:wrap; gap:8px 36px; }
+  dt { color:var(--soft); font-size:14px; } dd { margin:0; font-family:var(--mono); }
+
+  aside { flex:none; width:340px; display:flex; flex-direction:column; overflow:hidden; }
+  aside > * { padding:14px 18px; } aside > * + * { border-top:1px solid var(--line); }
+  .scroll { flex:1; overflow:auto; display:grid; gap:14px; align-content:start; }
+  #finds { margin:0; padding:0; list-style:none; display:grid; gap:10px; }
+  #finds button { width:100%; display:flex; gap:12px; align-items:center; padding:8px;
+    border-radius:14px; text-align:left; }
+  #finds button.now { border-color:#fff; }
+  #finds img { width:112px; height:72px; object-fit:cover; border-radius:8px; background:#000; }
+  .key { padding:12px 14px; border-radius:14px; border:1px solid var(--line); }
+  .key.red { border-color:var(--red); } .key.amber { border-color:var(--amber); }
+  kbd { font-family:var(--mono); padding:2px 9px; border:1px solid var(--line); border-radius:7px;
+    background:var(--bg); }
+  #help dl { display:grid; grid-template-columns:auto 1fr; gap:10px 14px; }
+  #help dt { color:inherit; } #help dd { font-family:inherit; }
+
+  @media (max-width:1000px) {   /* a small window or a phone: one column that scrolls */
+    body { display:block; height:auto; padding:12px; }
+    body > * { margin-bottom:12px; }
+    #rail { width:auto; flex-direction:row; } #rail .push { margin:0; }
+    header { flex-wrap:wrap; } #status { flex-basis:100%; }
+    #view { flex:none; height:56vw; min-height:240px; }
+    aside { width:auto; }
+  }
 </style>
 </head>
 <body>
+<nav id="rail" class="panel" aria-label="Main">
+  <button id="tabFinds" aria-pressed="true">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/>
+      <circle cx="12" cy="12" r="3"/></svg>Sightings</button>
+  <button id="folder">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 19V5h6l2 3h10v11z"/></svg>Saved files</button>
+  <button id="tabHelp" class="push" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/>
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 2.5 3v1.5M12 17v.1"/></svg>Help</button>
+</nav>
+
 <main>
-  <header>
+  <header class="panel">
     <h1>HydroSearch</h1>
-    <button class="plain" id="folder">Open saved files</button>
+    <div id="status" role="status"><strong id="headline"></strong><span id="detail"></span></div>
   </header>
 
-  <div id="message" role="status" hidden></div>
+  <div id="message" class="panel" role="status" hidden></div>
 
-  <section id="choose" class="choices">
-    <div class="card">
+  <section id="choose">
+    <div class="panel">
       <h2>Phone or webcam, live</h2>
       <p class="soft">Connect the phone by cable first. If you see the wrong camera, press Stop and
         try the next one.</p>
       <div class="row">
         <label for="camera">Camera</label>
         <select id="camera"><option value="0">1</option><option value="1">2</option>
-          <option value="2">3</option><option value="3">4</option><option value="4">5</option></select>
-        <button id="start">Start camera</button>
+          <option value="2">3</option><option value="3">4</option>
+          <option value="4">5</option></select>
+        <button class="main" id="start">Start camera</button>
       </div>
       <details>
         <summary>My phone app shows a web address</summary>
@@ -76,39 +145,77 @@
         </div>
       </details>
     </div>
-    <div class="card">
+    <div class="panel">
       <h2>A video you recorded</h2>
       <p class="soft">Use this when the phone was fully underwater. Copy the video to this computer,
         then choose it here.</p>
-      <input type="file" id="file" accept="video/*,.mkv,.avi,.mov">
-      <label class="button" for="file">Choose a video</label>
+      <div><input type="file" id="file" accept="video/*,.mkv,.avi,.mov">
+        <label class="button" for="file" style="display:inline-block">Choose a video</label></div>
     </div>
   </section>
 
-  <section id="dive" hidden>
-    <div id="status"><strong id="headline"></strong><span id="detail"></span></div>
+  <section id="view" class="panel" hidden>
     <img id="picture" alt="Camera picture with a red box around each possible person">
-    <progress id="progress" max="1" hidden aria-label="How much of the video is done"></progress>
-    <div class="row bar">
-      <button id="stop">Stop</button>
-      <button id="again" hidden>Start another</button>
-      <button class="plain" id="swap" aria-pressed="false">Show original colours</button>
-      <span class="soft" id="clock"></span>
+    <span id="tag" class="mono"></span>
+    <div id="tools" class="row">
+      <button id="back" class="main" hidden>Back to dive</button>
+      <button id="swap" aria-pressed="false">Original colours</button>
     </div>
-    <h2>Sightings</h2>
+  </section>
+
+  <section id="time" class="panel" aria-label="Timeline" hidden>
+    <div id="track"><div id="done"></div><div id="ticks"></div></div>
+    <div class="row">
+      <dl>
+        <div><dt>Time</dt><dd id="clock"></dd></div>
+        <div><dt>View</dt><dd id="level"></dd></div>
+        <div><dt>Boxes now</dt><dd id="people"></dd></div>
+        <div><dt>Sightings</dt><dd id="total"></dd></div>
+      </dl>
+      <button id="stop" class="push">Stop</button>
+      <button id="again" class="push main" hidden>Start another</button>
+    </div>
+  </section>
+</main>
+
+<aside class="panel">
+  <h2 id="title">Sightings</h2>
+  <div id="sightings" class="scroll">
     <p class="soft">Moments when something was boxed as a person. The same person can appear more
       than once, and some may not be people.</p>
-    <p class="soft" id="nofinds">None boxed so far. People may be missed.</p>
+    <p id="nofinds">None boxed so far. People may be missed.</p>
     <ul id="finds"></ul>
-  </section>
+  </div>
+  <div id="help" class="scroll" hidden>
+    <div class="key red"><h3>Red: possible person</h3>
+      <p class="soft">Red is used for nothing else. Look at the picture yourself, at once.</p></div>
+    <div class="key amber"><h3>Amber: be careful</h3>
+      <p class="soft">The view is poor, something went wrong, or this picture is an earlier
+        sighting.</p></div>
+    <div class="key"><h3>Grey: nothing boxed</h3>
+      <p class="soft">This never means nobody is there.</p></div>
+    <h3>Keys</h3>
+    <dl>
+      <dt><kbd>N</kbd></dt><dd>Next sighting</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Back to the dive</dd>
+      <dt><kbd>O</kbd></dt><dd>Original colours on or off</dd>
+      <dt><kbd>?</kbd></dt><dd>This help on or off</dd>
+    </dl>
+  </div>
+  <p class="soft"><strong>Test version, not a safety device.</strong> It misses many people, even in
+    clear water. Never rely on it to watch swimmers. Pictures stay on this computer.</p>
+</aside>
 
-  <p class="soft safety"><strong>Test version, not a safety device.</strong> It misses many people,
-    even in clear water. Never rely on it to watch swimmers. Pictures stay on this computer.</p>
-</main>
 <script>
 const $ = id => document.getElementById(id);
-let which = "boxes", shown = 0, loading = false, home = true, copying = false;
-let lost = false;
+let which = "boxes";    // which picture to ask for: "boxes" or "camera" (original colours)
+let shown = 0;          // number of the frame on screen
+let loading = false;    // a picture is on its way, so don't ask for another yet
+let home = true;        // choosing a camera or video, not watching a dive
+let copying = false;    // a chosen video is being copied
+let lost = false;       // the program stopped answering
+let still = null;       // number of the sighting being looked at, or null for the dive itself
+let last = {phase: "ready", finds: []};   // the newest answer from the program
 
 function say(text, bad) {
   $("message").textContent = text; $("message").hidden = !text;
@@ -126,8 +233,9 @@ async function send(path, body) {
   } catch { say("Can't reach HydroSearch. Is its black window still open?", true); return false; }
 }
 function openDive() {
-  home = false; shown = 0; $("finds").replaceChildren();
-  $("picture").removeAttribute("src"); $("clock").textContent = "";
+  home = false; shown = 0; still = null; loading = false;
+  $("finds").replaceChildren(); $("ticks").replaceChildren();
+  $("picture").removeAttribute("src");
 }
 async function begin(path, body) {
   say("Opening the picture...");
@@ -142,60 +250,122 @@ $("file").onchange = async () => {
   copying = false; $("file").value = "";
 };
 $("stop").onclick = () => { $("stop").disabled = true; send("/stop"); };
-$("again").onclick = () => { home = true; say(""); draw({phase: "ready", finds: []}); };
-$("folder").onclick = () => send("/folder");
-$("swap").onclick = () => {
-  which = which === "boxes" ? "camera" : "boxes"; shown = -1;
-  $("swap").textContent = which === "boxes" ? "Show original colours" : "Show boxes";
-  $("swap").setAttribute("aria-pressed", which === "camera");
+$("again").onclick = () => {
+  openDive(); home = true; say(""); draw({phase: "ready", finds: []});
 };
+$("folder").onclick = () => send("/folder");
 $("picture").onload = $("picture").onerror = () => { loading = false; };
 
-function draw(s) {
-  const busy = s.phase === "connecting" || s.phase === "running";
-  if (busy && home) openDive();              // the page was reloaded during a dive
-  $("choose").hidden = !home; $("dive").hidden = home;
-  document.querySelectorAll("#choose button, #file").forEach(b => b.disabled = copying);
+function look(number) {   // a sighting's number, or null to go back to the dive
+  still = number; shown = -1; loading = false;   // -1 matches no frame, so the picture changes
+  draw(last);
+}
+$("back").onclick = () => look(null);
+$("swap").onclick = () => {
+  which = which === "boxes" ? "camera" : "boxes";
+  $("swap").setAttribute("aria-pressed", which === "camera");
+  look(null);
+};
+function panel(help) {
+  $("help").hidden = !help; $("sightings").hidden = help;
+  $("title").textContent = help ? "Help" : "Sightings";
+  $("tabHelp").setAttribute("aria-pressed", help);
+  $("tabFinds").setAttribute("aria-pressed", !help);
+}
+$("tabFinds").onclick = () => panel(false);
+$("tabHelp").onclick = () => panel(true);
+document.onkeydown = event => {
+  if (event.target.matches("input, select")) return;   // the user is typing
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === "?") panel($("help").hidden);
   if (home) return;
-  $("stop").hidden = !busy; $("again").hidden = busy;
-  if (!busy) $("stop").disabled = false;
-  say(s.message, s.phase === "error");
+  const count = last.finds.length;
+  if (event.key === "Escape") look(null);
+  if (event.key === "o") $("swap").click();
+  if (event.key === "n" && count) look(still === null ? 0 : (still + 1) % count);
+};
 
-  const old = s.phase === "running" && s.age > 2;
-  const person = s.status && s.people > 0;
-  let headline = s.status || "Waiting for the first picture", detail = "";
-  if (person) detail = s.people + (s.people === 1 ? " box." : " boxes.") +
-                       " There may be more people than the boxes show.";
-  else if (s.view === "poor") detail = "Poor view: " + s.reason + ".";
-  if (old) { headline = "PICTURE FROZEN"; detail = "Last picture " + Math.round(s.age) + " seconds ago."; }
-  if (!busy) {
-    headline = s.status ? "Stopped" : "No picture";
-    detail = s.status ? "This is the last picture, not live." : "";
+function drawStatus(s, busy, old) {
+  const person = s.people > 0;
+  let headline = s.status || "Waiting for the first picture", detail = "", colour = "";
+  if (person) {
+    colour = "person";
+    detail = s.people + (s.people === 1 ? " box." : " boxes.") +
+             " There may be more people than the boxes show.";
+  } else if (s.view === "poor") { colour = "poor"; detail = "Poor view: " + s.reason + "."; }
+  if (old) {
+    headline = "PICTURE FROZEN"; colour = "old";
+    detail = "Last picture " + Math.round(s.age) + " seconds ago.";
   }
+  if (!busy) {
+    headline = s.status ? "Stopped" : "No picture"; colour = "";
+    detail = s.status ? "The last picture is not live." : "";
+  }
+  if (home) { headline = "Ready"; detail = "Choose a camera or a video."; }
   $("headline").textContent = headline; $("detail").textContent = detail;
-  $("status").className = busy && !old ? (person ? "person" : s.view === "poor" ? "poor" : "") : "";
-  $("picture").classList.toggle("old", old);
-  $("progress").hidden = s.progress == null; if (s.progress != null) $("progress").value = s.progress;
-  if (s.seconds != null) $("clock").textContent = "Time " + clock(s.seconds);
+  $("status").className = colour;
+}
 
+function drawFinds(s) {
+  $("nofinds").hidden = home || s.finds.length > 0;
+  s.finds.forEach((seconds, i) => {
+    let tick = $("ticks").children[i], item = $("finds").children[i];
+    if (!item) {
+      tick = document.createElement("button"); $("ticks").append(tick);
+      item = document.createElement("li"); $("finds").append(item);
+      const button = document.createElement("button");
+      button.append(new Image(), document.createElement("span")); item.append(button);
+      tick.onclick = button.onclick = () => look(i);
+    }
+    const button = item.firstChild;
+    // A recorded video has a known length. A live dive has not, so its line ends at "now".
+    tick.style.left = 100 * (s.progress ?? 1) * (s.seconds ? seconds / s.seconds : 0) + "%";
+    tick.classList.toggle("now", i === still); button.classList.toggle("now", i === still);
+    if (item.dataset.time === String(seconds)) return;   // this picture is already shown
+    item.dataset.time = seconds;
+    button.firstChild.src = "/find/" + i + "?" + seconds; button.firstChild.alt = "";
+    button.lastChild.textContent = "Possible person at " + clock(seconds);
+    tick.setAttribute("aria-label", "Possible person at " + clock(seconds));
+  });
+}
+
+function drawPicture(s, old) {
+  $("back").hidden = still === null;
+  $("tag").classList.toggle("still", still !== null);
+  $("picture").classList.toggle("old", old && still === null);
+  if (still !== null) {
+    const seconds = s.finds[still], address = "/find/" + still + "?" + seconds;
+    $("tag").textContent = "Sighting at " + clock(seconds) + ", not live";
+    if ($("picture").getAttribute("src") !== address) $("picture").src = address;
+    return;
+  }
+  $("tag").textContent = which === "boxes" ? "Cleaned, with boxes" : "Original, no boxes";
   if (s.number && s.number !== shown && !loading) {
     loading = true; shown = s.number;
     $("picture").src = "/picture/" + which + "?" + s.number;
   }
-  $("nofinds").hidden = s.finds.length > 0;
-  s.finds.forEach((seconds, i) => {
-    let item = $("finds").children[i];
-    if (!item) {
-      item = document.createElement("li");
-      item.append(new Image(), document.createElement("span"));
-      $("finds").append(item);
-    }
-    if (item.dataset.time === String(seconds)) return;   // this picture is already shown
-    item.dataset.time = seconds;
-    item.firstChild.src = "/find/" + i + "?" + seconds;
-    item.firstChild.alt = "Possible person at " + clock(seconds);
-    item.lastChild.textContent = clock(seconds);
-  });
+}
+
+function draw(s) {
+  last = s;
+  const busy = s.phase === "connecting" || s.phase === "running";
+  if (busy && home) openDive();              // the page was reloaded during a dive
+  const old = s.phase === "running" && s.age > 2;
+  $("choose").hidden = !home; $("view").hidden = $("time").hidden = home;
+  document.querySelectorAll("#choose button, #file").forEach(b => b.disabled = copying);
+  if (home) s = {phase: "ready", finds: []};   // don't show an earlier dive behind the choices
+  drawStatus(s, busy, old);
+  drawFinds(s);
+  if (home) return;
+  say(s.message, s.phase === "error");
+  $("stop").hidden = !busy; $("again").hidden = busy;
+  if (!busy) $("stop").disabled = false;
+  $("done").style.width = 100 * (s.progress ?? (s.number ? 1 : 0)) + "%";
+  $("clock").textContent = s.seconds == null ? "-" : clock(s.seconds);
+  $("level").textContent = s.view || "-";
+  $("people").textContent = s.people ?? "-";
+  $("total").textContent = s.finds.length;
+  drawPicture(s, old);
 }
 async function loop() {
   try {
@@ -205,7 +375,7 @@ async function loop() {
   } catch {
     lost = true; say("HydroSearch has stopped. Close this page and start it again.", true);
     $("headline").textContent = "NOT RUNNING"; $("detail").textContent = "This picture is old.";
-    $("status").className = ""; $("picture").classList.add("old");
+    $("status").className = "old"; $("picture").classList.add("old");
   }
   setTimeout(loop, 100);
 }
