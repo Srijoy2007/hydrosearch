@@ -1,23 +1,9 @@
-"""Teach YOLOX-Nano to find people underwater, starting from the ready-made model.
-
-    uv sync --extra dev --extra train                # once, about 6 GB
-    python -m hydrosearch.lab.train
-    python -m hydrosearch.lab.train --resume         # carry on after a stop
-
-After every epoch (one pass over the photos) it is scored on the val photos, underwater and on land.
-The model with the best average of the two is kept as best.onnx. It never opens the test photos.
-
-Everyday photos from data/land are mixed in, half of them made to look underwater. Without them the
-model forgets what a clothed person close to the camera looks like. --no-land leaves them out.
-
-The drowning photos have no licence, so don't publish a model that learned from them.
---no-drowning leaves them out.
-"""
 import argparse
 import copy
 import csv
 import json
 import math
+import sqlite3
 import time
 from pathlib import Path
 
@@ -36,28 +22,47 @@ from hydrosearch.vision.simulate import degrade
 
 READY, LAND = Path("data/ready"), Path("data/land")
 NOT_EMPTY = Path(__file__).with_name("not_empty.txt")
-SIZE = 416              # the network sees 416 x 416 pixels, as it will on the robot
-MOST_PEOPLE = 20        # room for this many people in one photo
+SIZE = 416
+MOST_PEOPLE = 20
 LOWEST_SCORE = 0.05
 THRESHOLDS = np.arange(LOWEST_SCORE, 0.95, 0.01).round(2).tolist()
 GREY = (114, 114, 114)
 
 
-# ---------- photos ----------
-
 def read_index(folder, split):
-    """Index lines of one split, each with the full path of its photo."""
+
     lines = [json.loads(text) for text in (folder / "index.jsonl").read_text().splitlines()]
     return [{**x, "path": str(folder / x["file"])} for x in lines if x["split"] == split]
 
 
 def load_index(split, with_drowning):
-    """The underwater photos to use, without the ones wrongly labelled "nobody"."""
+
     if split == "test":
         raise ValueError("the test photos are for the final score only")
     skip = {line for line in NOT_EMPTY.read_text().splitlines() if not line.startswith("#")}
     return [x for x in read_index(READY, split) if x["file"] not in skip
             and (with_drowning or x["source"] != "drowning")]
+
+
+def load_sonar(split):
+    if split == "test":
+        raise ValueError("the test pictures are for final scores only")
+    db = sqlite3.connect("data/library/library.db")
+    files = db.execute("SELECT file FROM pictures WHERE source = 'uatd' AND split = ? "
+                       "ORDER BY file", (split,)).fetchall()
+    lines = []
+    for (file,) in files:
+        boxes = db.execute("SELECT left, top, right, bottom FROM labels "
+                           "WHERE file = ? AND what = 'person'", (file,)).fetchall()
+        lines.append({"path": f"data/{file}", "source": "sonar", "boxes": boxes})
+    return lines
+
+
+def open_picture(line):
+    photo = cv2.imread(line["path"])
+    if line["source"] == "sonar":
+        photo = cv2.convertScaleAbs(photo, alpha=5)
+    return photo
 
 
 def move(photo, boxes, rng):
@@ -81,7 +86,6 @@ def move(photo, boxes, rng):
 
 
 def recolour(photo, rng):
-    """Random brightness, contrast and colour, because every stretch of water looks different."""
     photo = photo.astype(np.float32) * rng.uniform(0.75, 1.25, 3).astype(np.float32)
     middle = photo.mean()
     photo = (photo - middle) * rng.uniform(0.6, 1.3) + middle * rng.uniform(0.6, 1.3)
@@ -99,7 +103,7 @@ class Photos(Dataset):
         epoch, number = key
         rng = np.random.default_rng((self.seed, epoch, number))   # repeatable, new every epoch
         line = self.lines[number]
-        photo = cv2.imread(line["path"])
+        photo = open_picture(line)
         boxes = to_pixels(line["boxes"], photo.shape).astype(np.float64)
         if line["source"] == "land" and rng.random() < 0.5:
             photo = degrade(photo, depth=rng.uniform(1, 8), distance=rng.uniform(0.5, 3),
@@ -114,7 +118,6 @@ class Photos(Dataset):
 
 
 class Shuffled:
-    """The order of the photos: different in every epoch, and the same on every run."""
 
     def __init__(self, count, batch, seed=0):
         self.count, self.batch, self.seed, self.epoch = count, batch, seed, 0
@@ -131,7 +134,7 @@ class Shuffled:
 # ---------- model ----------
 
 def build_model():
-    """YOLOX-Nano with one class, starting from the ready-made weights."""
+
     channels = [256, 512, 1024]
     model = YOLOX(YOLOPAFPN(0.33, 0.25, in_channels=channels, depthwise=True),
                   YOLOXHead(1, 0.25, in_channels=channels, depthwise=True))
@@ -148,7 +151,6 @@ def build_model():
 
 
 def build_optimizer(model, rate):
-    """Weight decay pulls numbers towards zero. It suits the filters, not the offsets."""
     filters = [p for p in model.parameters() if p.ndim > 1]
     others = [p for p in model.parameters() if p.ndim <= 1]
     return torch.optim.SGD([{"params": filters, "weight_decay": 5e-4}, {"params": others}],
@@ -156,7 +158,6 @@ def build_optimizer(model, rate):
 
 
 def rate_at(step, steps, warmup, top):
-    """Learning rate: climb for a short while, then fall smoothly to a twentieth."""
     if step < warmup:
         return top * (step + 1) / warmup
     done = (step - warmup) / max(1, steps - warmup)
@@ -164,7 +165,6 @@ def rate_at(step, steps, warmup, top):
 
 
 class TorchDetector(YoloDetector):
-    """The model being trained, giving boxes exactly as YoloDetector does."""
 
     def __init__(self, model, device):
         self.model, self.device = model.eval(), device
@@ -172,7 +172,6 @@ class TorchDetector(YoloDetector):
 
     @torch.no_grad()
     def many(self, photos):
-        """Boxes for several photos at once, which is much faster than one by one."""
         squares, ratios = zip(*(letterbox(photo, self.size) for photo in photos))
         batch = torch.from_numpy(np.stack(squares).transpose(0, 3, 1, 2).copy())
         outs = self.model(batch.to(self.device).float()).cpu().numpy()
@@ -180,11 +179,10 @@ class TorchDetector(YoloDetector):
 
 
 def evaluate(detector, lines):
-    """People found at no more than MAX_FALSE false alarms per photo, raw view."""
     photos = []
     for i in range(0, len(lines), 32):
         some = lines[i:i + 32]
-        pictures = [cv2.imread(line["path"]) for line in some]
+        pictures = [open_picture(line) for line in some]
         for line, picture, found in zip(some, pictures, detector.many(pictures)):
             photos.append((to_pixels(line["boxes"], picture.shape), found, []))
     return choose(score(photos, [], THRESHOLDS), "raw", MAX_FALSE)
@@ -195,8 +193,6 @@ def export(model, path):
     torch.onnx.export(model, torch.zeros(1, 3, SIZE, SIZE), str(path), opset_version=11,
                       input_names=["images"], output_names=["output"], dynamo=False)
 
-
-# ---------- training ----------
 
 def train_epoch(model, average, optimizer, loader, step, steps, warmup, rate, device):
     model.train()
@@ -240,6 +236,7 @@ def main():
                         help="leave out the photos that have no licence")
     parser.add_argument("--no-land", action="store_true", help="leave out the everyday photos")
     parser.add_argument("--out", type=Path, default=Path("runs/train"), help="where to save")
+    parser.add_argument("--sonar", action="store_true", help="train on sonar pictures")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
 
@@ -249,6 +246,8 @@ def main():
     vals = {"water": val}
     if not args.no_land:
         train, vals["land"] = train + read_index(LAND, "train"), read_index(LAND, "val")
+    if args.sonar:
+        train, vals = load_sonar("train"), {"sonar": load_sonar("val")}
     if args.limit:
         train = train[::len(train) // args.limit + 1]
         vals = {name: v[::len(v) // args.limit + 1] for name, v in vals.items()}
