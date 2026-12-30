@@ -51,3 +51,10 @@ Every choice, why we made it, and what would change our mind. Newest at the bott
 | 45 | 2026-12-30 | The German lake is never used for training: day 1 is val, day 2 is test | It shows how we do in a new place | We have our own water |
 | 46 | 2026-12-30 | Predict misses from contrast left and size, not from murk x distance | It worked better in our test (docs/results.md) | The tub test disagrees |
 | 47 | 2026-12-30 | Our code is public under Apache 2.0. Photos and trained models stay private | Others can build on it with credit, and it matches YOLOX | Never |
+| 48 | 2026-12-30 | The driver's screen becomes a desktop app: Electron, React, TypeScript, Vite and Tailwind, in `app/` | It opens in its own window from one icon, and brings its own Chromium, so it looks the same on every computer | The app is too big or slow on the show computer |
+| 49 | 2026-12-30 | Electron, not Tauri | Tauri is far smaller, but on Linux it uses the system's web engine, and its own guide warns of blank windows and slow 3D with NVIDIA | Tauri brings its own engine on Linux |
+| 50 | 2026-12-30 | The app runs our Python program and talks to `live/browser.py`, which stays as it was | The person finder is tested, and `page.html` still works as a backup | We need more than 10 pictures a second |
+| 51 | 2026-12-30 | shadcn/ui, uPlot, Three.js and Spark join when a screen first needs them | Every package we install is one more to explain and keep up to date | Never |
+| 52 | 2026-12-30 | Oxlint checks the app's code, not ESLint | ESLint's TypeScript plugin doesn't support TypeScript 7 yet. Oxlint is one quick tool, like Ruff | Never |
+| 53 | 2026-12-30 | The app has the same version number as the Python package, and a test compares them | One number names the whole release | They are released apart |
+| 54 | 2026-12-30 | `uv check` (types) shows problems on GitHub but doesn't block | It is experimental, and most of its 39 reports are about OpenCV or PyTorch, not faults | uv calls it finished |

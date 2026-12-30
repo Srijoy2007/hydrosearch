@@ -1,18 +1,47 @@
 name: tests
-on:
-  push:
-    branches: [main]
-  pull_request:
+on: [push, pull_request]
 
 permissions:
   contents: read
 
 jobs:
-  tests:
+  python:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.13"]   # the oldest we promise, and the one we use
+    env:
+      UV_PYTHON: ${{ matrix.python }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+      - run: uv lock --check
       - run: uv sync --locked --extra dev
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync pytest -q
+      # Type checking. Still experimental in uv, so it shows problems but never blocks.
+      - run: uv check --no-sync
+        continue-on-error: true
+
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run check
+
+  # A release tag must name the version in the code, so every score can be traced to it.
+  tag:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: grep -qx "__version__ = \"${GITHUB_REF_NAME#v}\"" src/hydrosearch/__init__.py

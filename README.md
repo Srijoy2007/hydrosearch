@@ -46,7 +46,7 @@ People found, at no more than 0.1 false alarms per photo:
 | Part | State |
 |---|---|
 | Camera person finder | Works, needs more kinds of water |
-| Driver's screen, recording and log | Works |
+| Driver's screen, recording and log | Works. A [desktop app](app/README.md) is being built |
 | Picture database with fair splits | Works |
 | Sonar person finder | Next |
 | Following people between frames | Planned |

@@ -9,16 +9,21 @@ A version is three numbers, such as `0.2.1`:
 | Middle | Something new works, or a score or file format changes | `0.2.0` |
 | Last | A bug is fixed and nothing else changes | `0.2.1` |
 
-The version is written once, in `src/hydrosearch/__init__.py`.
+The version is written in `src/hydrosearch/__init__.py`. The app needs a copy in `app/package.json`,
+and a test fails if they differ.
 
 **To release:** tests and lint pass → move "Unreleased" notes under the new version → change the
-number → commit → `git tag -a v0.2.0 -m "what changed"`.
+number in both places (`npm version 0.2.0 --no-git-tag-version` inside `app`) → commit → `git tag -a v0.2.0 -m "what changed"`.
 
 **To work:** `main` always passes its tests. Make each plan step on its own branch, for example
 `git switch -c tune-reads-index`, and merge it after review.
 
 ## Unreleased
 
+- `app/`: a desktop app for the driver, built with Electron and React. It starts Python by itself
+- GitHub now checks every branch, the app, the lock file, and that a release tag matches the version
+- The browser page has a new dark screen: a timeline with a mark for each sighting, any sighting
+  opened large, a help panel and keys. Red now only ever means "possible person"
 - `tune` reads the true boxes from `index.jsonl`, so it works on our prepared photos
 - `tune` tries every score threshold and compares raw, cleaned and combined views at the same
   false-alarm limit, 0.1 per photo by default. `runs/tune.csv` has a new `min_score` column

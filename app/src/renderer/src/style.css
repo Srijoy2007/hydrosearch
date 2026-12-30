@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+
+/* Red means "possible person" and nothing else. Amber means "be careful". */
+@theme {
+  --color-deep: #07090b;
+  --color-panel: #101215;
+  --color-raise: #1b1d20;
+  --color-line: #2c2f33;
+  --color-ink: #f4f5f6;
+  --color-soft: #a9adb3;
+  --color-person: #e6352b;
+  --color-careful: #e5a33b;
+  --color-aqua: #a9dde8;
+}
+
+body {
+  @apply bg-deep text-ink;
+  color-scheme: dark;
+}

@@ -1,5 +1,6 @@
 """Keeps the folders independent, so the robot never needs the lab code."""
 import ast
+import json
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,12 @@ MAY_USE = {
     "live": {"live", "vision"},
     "lab": {"lab", "live", "vision", "data"},
 }
+
+
+def test_the_app_has_the_same_version():
+    app = Path(__file__).parents[1] / "app"
+    for name in ("package.json", "package-lock.json"):
+        assert json.loads((app / name).read_text())["version"] == hydrosearch.__version__, name
 
 
 def test_every_folder_has_a_rule():

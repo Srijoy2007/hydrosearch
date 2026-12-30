@@ -26,6 +26,14 @@ One step at a time. A step is done when its tests pass and the user can explain 
        to test: a real phone, and the Windows and Mac start buttons.
 3. [ ] USB camera, waterproof housing, clothed dummy, marker.
 
+## The desktop app, for the show
+In `app/`. See its README to start it.
+
+1. [ ] **The window.** Starts Python, plays a camera or video, and closes with its files saved.
+2. [ ] The dive screen from the designs: timeline, sightings, answer buttons, help and keys.
+3. [ ] 3D view, showing a real splat made from our own video.
+4. [ ] One installer with Python inside, and a full rehearsal with Wi-Fi off.
+
 ## Prompt to action: GR00T or pi
 Built end to end with the real model. No stand-in policy at any point.
 
@@ -45,4 +53,9 @@ Built end to end with the real model. No stand-in policy at any point.
 3. [ ] Connect the ESP32 messages from `~/agradut/software/rov/protocol.py`.
 4. [ ] Sonar bump detector: sonar notices, camera confirms.
 5. [ ] Position, map and search lanes. See `design/`.
-6. [ ] 3D reconstruction, last. Clear water first.
+6. [ ] 3D reconstruction, last. Clear water first. Target: a dense, measured map of a real place,
+       like a harbour-wall survey, from camera and sonar together (Gaussian splatting).
+   - [ ] First: overlapping camera video of a pool or wall, a splat made from it, and its size
+         checked against a tape measure.
+   - [ ] Then sonar. Our single-beam sonar gives one distance at a time, too few for this map.
+         It needs an imaging or multibeam sonar, and the robot's position for every reading.

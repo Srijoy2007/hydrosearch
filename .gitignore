@@ -7,3 +7,6 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .ruff_cache/
+# The desktop app: installed packages and what the build makes
+node_modules/
+/app/out

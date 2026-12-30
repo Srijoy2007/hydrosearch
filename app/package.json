@@ -1,0 +1,39 @@
+{
+  "name": "hydrosearch-app",
+  "productName": "HydroSearch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The driver's screen for HydroSearch, as a desktop app",
+  "license": "Apache-2.0",
+  "main": "out/main/index.js",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "format": "prettier --write .",
+    "lint": "oxlint --deny-warnings",
+    "types": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "prettier --check . && npm run lint && npm run types && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "electron": "45.8.3",
+    "electron-vite": "6.0.0",
+    "oxlint": "1.100.0",
+    "prettier": "3.10.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

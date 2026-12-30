@@ -9,6 +9,7 @@ Read `docs/context.md` and `docs/plan.md` before working. They hold the goal, li
 
 ## Commands
 - Tests: `.venv/bin/pytest`. Lint: `.venv/bin/ruff check .`
+- App: inside `app`, `npm run dev` to open it and `npm run check` before each commit.
 - Folders: `lab` may use `live`, `live` may use `vision`, never the reverse. `data` stands alone.
 - Work on a branch per plan step. Add notes under "Unreleased" in `CHANGELOG.md`.
 
