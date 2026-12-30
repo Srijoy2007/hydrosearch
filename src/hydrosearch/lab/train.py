@@ -22,7 +22,7 @@ from hydrosearch.vision.simulate import degrade
 
 READY, LAND = Path("data/ready"), Path("data/land")
 NOT_EMPTY = Path(__file__).with_name("not_empty.txt")
-SIZE = 416
+SIZE = 640
 MOST_PEOPLE = 20
 LOWEST_SCORE = 0.05
 THRESHOLDS = np.arange(LOWEST_SCORE, 0.95, 0.01).round(2).tolist()
@@ -61,6 +61,7 @@ def load_sonar(split):
 def open_picture(line):
     photo = cv2.imread(line["path"])
     if line["source"] == "sonar":
+        photo = cv2.resize(photo,(512,photo.shape[0]),interpolation=cv2.INTER_AREA)
         photo = cv2.convertScaleAbs(photo, alpha=5)
     return photo
 
@@ -305,7 +306,7 @@ def main():
                                  args.rate, device)
         found = measure(epoch, loss, start)
         if found > best:
-            best = found
+            best = float(found)
             export(average, out / "best.onnx")
         half = out / "last.pt.new"   # swapped in when complete, so a stop can't spoil it
         torch.save({"model": model.state_dict(), "average": average.state_dict(),
