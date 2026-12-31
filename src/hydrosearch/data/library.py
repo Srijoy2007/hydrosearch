@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS pictures (
     partner TEXT,               -- the camera picture taken together with this sonar picture
     taken REAL,                 -- seconds since 1970
     range REAL,                 -- how far the sonar looked, in metres
+    frequency REAL,             -- of the sonar, in kHz
+    beams INTEGER,              -- of the sonar
+    recording TEXT,             -- near-copies share one name
     x REAL, y REAL, depth REAL, heading REAL,   -- where the robot was. For our own recordings
     lens TEXT                                   -- camera calibration. For our own recordings
 );
@@ -49,7 +52,10 @@ CREATE TABLE IF NOT EXISTS labels (             -- shares of the picture, 0 to 1
 CREATE INDEX IF NOT EXISTS labels_file ON labels(file);
 """
 COLUMNS = ("file", "source", "sensor", "place", "split", "labelled", "partner", "taken",
-           "range")
+           "range", "frequency", "beams", "recording")
+ADDED = {"frequency": "REAL", "beams": "INTEGER", "recording": "TEXT"}
+LAKE_RANGE, LAKE_FREQUENCY, LAKE_BEAMS = 10.0, 1200.0, 512    #NOTE: zenodo.org/records/10373154
+ALIKE = 0.85    #NOTE: near-copies
 
 
 def connect(data=DATA):
@@ -58,6 +64,10 @@ def connect(data=DATA):
     db = sqlite3.connect(path)
     db.execute("PRAGMA foreign_keys = ON")
     db.executescript(TABLES)
+    have = {row[1] for row in db.execute("PRAGMA table_info(pictures)")}
+    for name, kind in ADDED.items():
+        if name not in have:    #NOTE: older database
+            db.execute(f"ALTER TABLE pictures ADD COLUMN {name} {kind}")
     return db
 
 
@@ -103,6 +113,31 @@ def sonar_place(sound_speed, reach):
     return "uatd warm", "train"
 
 
+def fingerprint(photo, reach):
+    y = np.log1p(photo.astype(np.float32))
+    y = cv2.resize(y, (photo.shape[1], round(reach * 20)), interpolation=cv2.INTER_AREA)
+    y -= np.median(y, axis=1, keepdims=True)    #NOTE: same range
+    spread = cv2.blur(np.median(np.abs(y), axis=1, keepdims=True), (1, 15))
+    y = np.clip(y / (1.4826 * spread + 0.1), -3, 8)    #NOTE: even contrast
+    y = cv2.resize(cv2.GaussianBlur(y, (0, 0), 2), (64, 64), interpolation=cv2.INTER_AREA).ravel()
+    y -= y.mean()
+    return y / (np.linalg.norm(y) + 1e-6)
+
+
+def group(prints, alike=ALIKE):
+    prints = np.stack(prints)
+    groups = np.full(len(prints), -1)
+    for first in range(len(prints)):
+        if groups[first] >= 0:
+            continue
+        number, new = groups.max() + 1, [first]
+        while len(new):
+            groups[new] = number
+            near = (prints @ prints[new].T > alike).any(axis=1)
+            new = np.flatnonzero(near & (groups < 0))
+    return groups.tolist()
+
+
 def uatd_part(job):
     """Save one share of a UATD zip as small grey files, without losing any detail."""
     archive, part, parts, data = job
@@ -114,6 +149,7 @@ def uatd_part(job):
             text = z.read(name).decode()
             speed, reach, w, h = (float(re.search(f"<{key}>(.*?)</{key}>", text)[1])
                                   for key in ("soundspeed", "range", "width", "height"))
+            frequency = float(re.search("<frequency>(.*?)k</frequency>", text)[1])
             place, split = sonar_place(speed, reach)
             photo = cv2.imdecode(np.frombuffer(z.read(photos[Path(name).stem]), np.uint8), 0)
             file = f"library/uatd/{archive.stem}_{Path(name).stem}.png"
@@ -135,7 +171,8 @@ def uatd_part(job):
                    for _, (x1, y1, x2, y2) in labels):
                 continue
             pictures.append({"file": file, "sensor": "sonar", "place": place, "split": split,
-                             "range": reach, "labels": labels})
+                             "range": reach, "frequency": frequency, "beams": int(w),
+                             "labels": labels, "print": fingerprint(photo, reach)})
     return pictures
 
 
@@ -144,7 +181,11 @@ def uatd(data, workers=8):
     jobs = [(data / SOURCES[name].path, part, workers, data) for part in range(workers)
             for name in ("uatd_train", "uatd_test_1", "uatd_test_2")]
     with ProcessPoolExecutor(workers) as pool:
-        return [picture for part in pool.map(uatd_part, jobs) for picture in part]
+        pictures = [picture for part in pool.map(uatd_part, jobs) for picture in part]
+    pictures.sort(key=lambda p: p["file"])
+    for picture, number in zip(pictures, group([p.pop("print") for p in pictures])):
+        picture["recording"] = f"uatd {number:04d}"
+    return pictures
 
 
 def diver_place(seconds):
@@ -204,12 +245,14 @@ def diver_sonar(data):
                     labels = [("person", (x, y, x, y))]
                 taken = float(Path(sonar).stem)
                 place, split = diver_place(taken)
-                same = {"place": place, "split": split, "taken": taken}
+                same = {"place": place, "split": split, "taken": taken,
+                        "recording": f"lake {number}"}
                 file = f"library/diver_sonar/{camera}"
                 # NOTE: Nobody boxed the diver in these camera pictures.
                 yield {**same, "file": file, "sensor": "camera", "labelled": 0, "labels": []}
                 yield {**same, "file": f"library/diver_sonar/{sonar}", "sensor": "sonar",
-                       "partner": file, "labelled": int(bool(labels)), "labels": labels}
+                       "partner": file, "labelled": int(bool(labels)), "labels": labels,
+                       "range": LAKE_RANGE, "frequency": LAKE_FREQUENCY, "beams": LAKE_BEAMS}
 
 
 def show(db):

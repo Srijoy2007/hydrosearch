@@ -44,6 +44,7 @@ from hydrosearch.vision.simulate import degrade
 DATA = Path("data")
 READY, LAND = DATA / "ready", DATA / "land"
 NOT_EMPTY = Path(__file__).with_name("not_empty.txt")
+NEAR_COPIES = Path(__file__).with_name("near_copies.txt")
 SIZE = 416              # the network sees 416 x 416 pixels, as it will on the robot
 MOST_PEOPLE = 20        # room for this many people in one photo
 # A new model gives low scores, even to real people. With 0.05 as the lowest threshold, most sonar
@@ -74,11 +75,14 @@ def load_sonar(split):
     """UATD's sonar pictures, listed in the database that data/library.py makes."""
     if split == "test":
         raise ValueError("the test pictures are for the final score only")
+    skip = set(NEAR_COPIES.read_text().splitlines())
     db = sqlite3.connect(DATA / "library/library.db")
     files = db.execute("SELECT file FROM pictures WHERE source = 'uatd' AND split = ? "
                        "ORDER BY file", (split,)).fetchall()
     lines = []
     for (file,) in files:
+        if file in skip:    #NOTE: near-copy
+            continue
         boxes = db.execute("SELECT left, top, right, bottom FROM labels "
                            "WHERE file = ? AND what = 'person'", (file,)).fetchall()
         lines.append({"path": str(DATA / file), "source": "sonar", "boxes": boxes})

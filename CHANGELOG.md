@@ -19,6 +19,8 @@ number → commit → `git tag -a v0.2.0 -m "what changed"`.
 
 ## Unreleased
 
+- The picture database keeps the sonar's frequency, beams, range in the lake, and groups of near-copies
+- `lab/train.py --seed` repeats a run with other luck. The averaged model now covers about 1,000 steps
 - `lab/sonar_net/score.py` scores sonar models at 1 false alarm per 100 empty pictures
 - `vision/sonar.py` redraws sonar pictures at 0.05 m per cell, with brightness compared by range
 - `lab/train.py --sonar` trains a sonar person finder. Camera training is back at 416 x 416 pixels

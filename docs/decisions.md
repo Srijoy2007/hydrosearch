@@ -58,3 +58,6 @@ Every choice, why we made it, and what would change our mind. Newest at the bott
 | 68 | 2026-12-31 | The sonar model is not ready for use, and its test split stays closed | It finds at most 0.2% of divers in a new lake | It works in a second place |
 
 Numbers 48 to 63 are on the `console-screen` branch.
+| 69 | 2026-12-31 | The database keeps the sonar's frequency, beams and near-copy group (`recording`) | Splits and training need them, and UATD's zips had been deleted | Never |
+| 70 | 2026-12-31 | Pictures more than 0.85 alike share a group | At 0.8 half of train became one group, at 0.9 single scenes broke into many | A dataset names its recordings |
+| 71 | 2026-12-31 | Leave out 98 pictures without a person whose near-copy is in another split | The model must not be tested on what it has studied. Test keeps all its pictures | The groups change |

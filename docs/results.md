@@ -267,3 +267,33 @@ alarm per 100 pictures with nobody in them. This is the score the new network ha
 | 0.1 | 89.2% | 0.0793 |
 
 Still the best of 30 epochs, chosen on this same val set, so it is optimistic.
+
+## What is really inside UATD? 2026-12-31
+
+From the label files of all 9,200 pictures, and from comparing the pictures with each other.
+
+| Split | Pictures with a person | Frequency | Main groups of near-copies (20 or more) |
+|---|---|---|---|
+| train | 930 | all 1,200 kHz | 7: 293, 218, 141, 122, 74, 31, 29 |
+| val | 223 | all 720 kHz | 4: 111, 48, 35, 22 |
+| test | 276 | all 720 kHz | 4: 156, 48, 39, 29 |
+
+- **No model of ours has trained on a person at 720 kHz**, the frequency of every person in val and test.
+- Width follows frequency: 1,024 columns at 1,200 kHz, 512 at 720 kHz. The fan is always 120 degrees.
+- **No group with a person in val or test is shared with train.** The people scores are not from copies.
+- 8 groups without val or test people do cross splits: 955 train, 534 val and 21 test pictures. So the
+  false-alarm rate on val may look a little better than it is.
+- 223 val people are about 4 scenes, so small differences in score mean little.
+- "Near-copy" means a likeness above 0.85. A stricter or looser limit gives other groups, so these are
+  a guide, not UATD's true recordings.
+
+The German lake sonar was set to 10 m, 1.2 MHz, 512 beams and a 130 degree fan in all four recordings
+(zenodo.org/records/10373154, matched by time).
+
+## The old sonar model without the near-copies, 2026-12-31
+
+98 pictures that cross splits are left out: 45 of train and 53 of val, none with a person
+(`lab/near_copies.txt`). Test is unchanged. `runs/sonar512/best.onnx` on the 2,201 val pictures left:
+
+**88.8% of people (198 of 223) at 0.0096 false alarms per picture without a person.** The same as before.
+Every UATD picture shows a person or an object, so this says nothing about false alarms on bare seabed.

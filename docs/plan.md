@@ -44,10 +44,18 @@ For an imaging sonar. The v1 robot's single-beam sonar can't use it.
 
 1. [x] Train on UATD. 88.8% of people found in another session of the same dataset.
 2. [x] Try it in a new place, the German lake. At most 0.2%, so it isn't ready.
-3. [ ] More kinds of body pictures: other sessions, sonars and places. This matters most.
-4. [ ] Scale by distance and angle, and set brightness from each picture.
-5. [ ] Sonar-like changes in training: speckle, gain, fading. No colour changes.
-6. [ ] Train each change with three seeds, and score it on UATD val and the lake.
+3. [ ] Build a new network, `lab/sonar_net`. The design is the sonar plan PDF in this folder.
+   - [x] Step 0: sort UATD into groups of near-copies, and save the sonar's settings.
+   - [ ] Step 1: train the old network with seeds 0, 1 and 2 (`runs/sonar_seed0` to `2`). Shows how
+         much of a score is luck. To beat: 88.8% at 1 false alarm per 100 pictures without a person.
+   - [ ] Step 2: the metre grid with the old network. `vision/sonar.py` is ready, `train.py` is not.
+   - [ ] Step 3: write `pictures`, `targets`, `network`, `losses`, `changes`, `train`, in that order.
+         `score.py` is done. First check: it can memorise 8 pictures. Try it with and without FiLM,
+         because every person in train is at 1,200 kHz and every one in val and test at 720 kHz.
+   - [ ] Step 4: paste people and objects sideways. Step 5: `checker.py`.
+   - [ ] Step 6: the lake once, then UATD test once.
+4. [ ] More kinds of body pictures: other sessions, sonars and places. This matters most.
+5. [ ] Pictures of bare seabed. Every UATD picture has a person or an object in it.
 
 ## Version B: more sensors
 1. [ ] One message shape for every source: time, source, what it saw, how sure, position if known.
