@@ -14,9 +14,9 @@ One step at a time. A step is done when its tests pass and the user can explain 
 5. [x] **Skip "nobody" photos that show a person** (decision 35).
 6. [x] **Train YOLOX-Nano** on the train split. 84.8% of people found in val, was 17.0%.
    - [x] Train again with everyday photos added. Still 84.8% in val; dry land 36.9%, was 1.6%.
-7. [ ] Compare raw, cleaned and combined again with the trained model. Keep only what earns its cost.
-8. [ ] Final score, once, on test. To beat: 0.541 AP50 on the drowning test. The 0.294 overall was
-       measured on 1,500 of the 2,714 photos, so score the old model on all of them too.
+7. [x] Compare raw, cleaned and combined again with the trained model. Raw 84.8%, combined 85.0%.
+   - [ ] Decide: should the live program stop searching the cleaned picture? It would halve the work.
+8. [x] Final score, once, on test: 0.849 AP50 overall, was 0.298. Drowning 0.679, was 0.540.
 9. [ ] Measure speed on the Raspberry Pi 5.
 10. [ ] Tub test: marker, clay in measured steps, 20, 50 and 100 cm.
 
@@ -38,6 +38,16 @@ Built end to end with the real model. No stand-in policy at any point.
 ## When the camera arrives
 500 to 1,000 photos with a clothed dummy, about a third without it. A separate test day, and at least
 30 separate passes over the dummy.
+
+## Sonar person finder
+For an imaging sonar. The v1 robot's single-beam sonar can't use it.
+
+1. [x] Train on UATD. 88.8% of people found in another session of the same dataset.
+2. [x] Try it in a new place, the German lake. At most 0.2%, so it isn't ready.
+3. [ ] More kinds of body pictures: other sessions, sonars and places. This matters most.
+4. [ ] Scale by distance and angle, and set brightness from each picture.
+5. [ ] Sonar-like changes in training: speckle, gain, fading. No colour changes.
+6. [ ] Train each change with three seeds, and score it on UATD val and the lake.
 
 ## Version B: more sensors
 1. [ ] One message shape for every source: time, source, what it saw, how sure, position if known.

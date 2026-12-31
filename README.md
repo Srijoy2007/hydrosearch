@@ -14,8 +14,8 @@ picture, and records everything.
 ![A diver boxed in a camera picture, beside the sonar picture from the same moment](docs/images/camera-and-sonar.jpg)
 
 *Left: our camera model finds a diver in a lake it never trained on. Right: sonar, same moment.
-The green circle is the dataset's own label. Our sonar model isn't built yet. Pictures: Köken and
-Wehbe, DFKI, [CC BY 4.0](https://zenodo.org/records/10220989), with our markings added.*
+The green circle is the dataset's own label. Our sonar model can't find this diver yet.
+Pictures: Köken and Wehbe, DFKI, [CC BY 4.0](https://zenodo.org/records/10220989), with our markings added.*
 
 > **Research prototype, not a safety device.** It misses people. "NOTHING SEEN" never means "nobody
 > is there".
@@ -38,7 +38,8 @@ People found, at no more than 0.1 false alarms per photo:
 
 - **New water is still hard.** It often finds the diver in the new lake, but draws the box too big.
   With a looser rule for the box it finds 67.2%, against 18.7% for the ready-made model.
-- These are validation scores, used to choose settings. The final test hasn't been run.
+- These are validation scores, used to choose settings. In the **final test**, on 2,714 photos kept
+  apart, the last model scored 0.849 AP50. The ready-made one scored 0.298.
 - Every score, including the bad ones, is in [docs/results.md](docs/results.md).
 
 ## Status
@@ -48,7 +49,7 @@ People found, at no more than 0.1 false alarms per photo:
 | Camera person finder | Works, needs more kinds of water |
 | Driver's screen, recording and log | Works |
 | Picture database with fair splits | Works |
-| Sonar person finder | Next |
+| Sonar person finder | First model fails with another sonar in a new lake. [A new one](#the-new-sonar-person-finder) is being built |
 | Following people between frames | Planned |
 | Search map from camera, sonar and position | Designed, see [docs/architecture.md](docs/architecture.md) |
 
@@ -67,6 +68,40 @@ flowchart LR
 ```
 
 Cleaning can add a person but never remove one found in the raw picture.
+
+## The new sonar person finder
+
+Muddy water blinds a camera, but not a sonar. Our first sonar model finds 88.8% of people in another
+session of the dataset it learned from, but **at most 0.2% of divers in a lake seen by another
+sonar**. It learned how one sonar's pictures look, not what a person looks like. So we are building
+a new one.
+
+![From raw echo to a probability on the map](docs/sonar_person_finder.png)
+
+1. **Make every sonar look the same.** Compare each echo with the others at the same distance, then
+   redraw the picture as a map with 0.05 m per pixel. A person is then the same size at 5 m and 25 m.
+2. **Find objects with a small network.** About 1.3 million weights, so it has less room to memorise
+   the few bodies we have. It marks the centre of each object on a heatmap.
+3. **Turn a score into a probability.** Check the size and shadow, correct the score, and add up
+   several looks on the map. Looks from the same side count for less.
+
+| Idea | Why | State |
+|---|---|---|
+| Brightness compared at the same distance | Sonars and their settings differ | Built |
+| Same metres per pixel everywhere | A person no longer changes size | Built |
+| Score at 1 false alarm per 100 empty pictures | A driver can't check constant alarms | Built |
+| Group pictures by real recording | Near-copies make a score look better than it is | Next |
+| Small network with a heatmap | It can learn from boxes and from points | Designed |
+| Learn all ten object types | Tyres and buckets teach it "not a person" | Designed |
+| Tell the network the sonar's settings (FiLM) | It can allow for range and frequency | Designed |
+| Paste an echo with its shadow, sideways only | New backgrounds, with the shadow still right | Designed |
+| Size and shadow checker | Fewer false alarms | Designed |
+| Add up looks on the map | One clear look counts, and a new side counts more | Designed |
+
+**The new network isn't trained yet, so it has no score.** It needs an imaging sonar. The first robot
+has a single-beam sonar, which can't make these pictures. More bodies, sonars and places would help
+most. The full design and its formulas are in
+[the sonar plan (PDF)](docs/Sonar%20person%20finder%20architecture%20and%20mathematics.pdf).
 
 ## Quick start
 
@@ -98,6 +133,8 @@ Run each with `.venv/bin/python -m`, and add `--help` to see its options.
 | `hydrosearch.vision.simulate photo.jpg` | Make a dry-land photo look underwater |
 | `hydrosearch.lab.tune data/ready/val` | Compare raw, cleaned and combined views fairly |
 | `hydrosearch.lab.train` | Train the model. First run `uv sync --extra dev --extra train` (about 6 GB) |
+| `hydrosearch.lab.lake MODEL` | Try a sonar model in a new place |
+| `hydrosearch.lab.final MODEL --min-score 0.47` | Final camera score. Never tune on it |
 | `hydrosearch.lab.pack` | Make the ZIP to share |
 
 Our trained models are not published, because some of their training photos have no licence. To use
@@ -109,9 +146,10 @@ one you trained yourself, add `--model runs/train/best.onnx --min-score 0.5`.
 hydrosearch/
 ├── src/hydrosearch/
 │   ├── data/      get the photos ready:   fetch, prepare, land, library
-│   ├── vision/    one picture at a time:  clean, simulate, quality, detect
+│   ├── vision/    one picture at a time:  clean, simulate, quality, detect, sonar
 │   ├── live/      a running dive:         pipeline, watch, browser
-│   └── lab/       work done on land:      tune, train, pack
+│   └── lab/       work done on land:      tune, train, lake, final, pack
+│       ├── sonar_net/ the new sonar person finder, being built
 │       └── yolox/     the YOLOX network, copied from the official code
 ├── tests/         one test file per module
 ├── share/         the guide and start buttons that go in the ZIP
@@ -151,6 +189,7 @@ photos for both repos**. Never commit the photos, or publish a model trained on 
 |---|---|
 | [docs/context.md](docs/context.md) | The whole project from zero. Start here |
 | [docs/architecture.md](docs/architecture.md) | The AI design for the final robot |
+| [The sonar plan (PDF)](docs/Sonar%20person%20finder%20architecture%20and%20mathematics.pdf) | The new sonar person finder, with its formulas |
 | [docs/plan.md](docs/plan.md) | What is done and what comes next |
 | [docs/decisions.md](docs/decisions.md) | Every choice and its reason |
 | [docs/results.md](docs/results.md) | Every score |

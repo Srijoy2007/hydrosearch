@@ -19,6 +19,13 @@ number → commit → `git tag -a v0.2.0 -m "what changed"`.
 
 ## Unreleased
 
+- `lab/sonar_net/score.py` scores sonar models at 1 false alarm per 100 empty pictures
+- `vision/sonar.py` redraws sonar pictures at 0.05 m per cell, with brightness compared by range
+- `lab/train.py --sonar` trains a sonar person finder. Camera training is back at 416 x 416 pixels
+- `vision/sonar.py` prepares sonar pictures the same way for training and for use
+- `lab/lake.py` tries the sonar model on another sonar in a German lake
+- `lab/final.py` gives the final camera score on the test photos: AP50, people found, false alarms
+- Training tries score thresholds down to 0.002. `--resume` works again: it couldn't read `last.pt`
 - `tune` reads the true boxes from `index.jsonl`, so it works on our prepared photos
 - `tune` tries every score threshold and compares raw, cleaned and combined views at the same
   false-alarm limit, 0.1 per photo by default. `runs/tune.csv` has a new `min_score` column
