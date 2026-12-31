@@ -7,6 +7,7 @@ import pytest
 
 pytest.importorskip("torch")   # training tools are an optional install
 
+from hydrosearch.data import library
 from hydrosearch.lab import train
 
 
@@ -69,3 +70,33 @@ def test_only_land_photos_are_made_to_look_underwater(tmp_path, monkeypatch):
         for epoch in range(40):
             photos[(epoch, 0)]
         assert fewest <= len(calls) <= most
+
+
+def test_sonar_pictures_come_from_the_database_but_never_from_test(tmp_path, monkeypatch):
+    db = library.connect(tmp_path)
+    library.add(db, "uatd", "", "", [
+        {"file": f"library/{split}.png", "sensor": "sonar", "place": split, "split": split,
+         "labels": [("person", (0.1, 0.2, 0.3, 0.4)), ("tyre", (0, 0, 1, 1))]}
+        for split in ("train", "val", "test")])
+    db.close()
+    monkeypatch.setattr(train, "DATA", tmp_path)
+    [line] = train.load_sonar("train")
+    assert line["path"] == str(tmp_path / "library/train.png")
+    assert line["boxes"] == [(0.1, 0.2, 0.3, 0.4)]   # the tyre is not a person
+    with pytest.raises(ValueError):
+        train.load_sonar("test")
+
+
+def test_only_sonar_pictures_are_resized(tmp_path):
+    path = tmp_path / "a.png"
+    cv2.imwrite(str(path), np.full((60, 1024, 3), 20, np.uint8))
+    assert train.open_picture({"path": str(path), "source": "sonar"}).shape == (60, 512, 3)
+    assert train.open_picture({"path": str(path), "source": "vddc"}).shape == (60, 1024, 3)
+
+
+def test_the_camera_model_keeps_the_size_the_robot_uses():
+    assert train.SIZE == 416
+    photo = np.zeros((60, 80, 3), np.uint8)
+    for size in (416, 640):
+        square, _ = train.move(photo, np.zeros((0, 4)), np.random.default_rng(0), size)
+        assert square.shape == (size, size, 3)

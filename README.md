@@ -14,8 +14,8 @@ picture, and records everything.
 ![A diver boxed in a camera picture, beside the sonar picture from the same moment](docs/images/camera-and-sonar.jpg)
 
 *Left: our camera model finds a diver in a lake it never trained on. Right: sonar, same moment.
-The green circle is the dataset's own label. Our sonar model isn't built yet. Pictures: Köken and
-Wehbe, DFKI, [CC BY 4.0](https://zenodo.org/records/10220989), with our markings added.*
+The green circle is the dataset's own label. Our sonar model can't find this diver yet.
+Pictures: Köken and Wehbe, DFKI, [CC BY 4.0](https://zenodo.org/records/10220989), with our markings added.*
 
 > **Research prototype, not a safety device.** It misses people. "NOTHING SEEN" never means "nobody
 > is there".
@@ -38,7 +38,8 @@ People found, at no more than 0.1 false alarms per photo:
 
 - **New water is still hard.** It often finds the diver in the new lake, but draws the box too big.
   With a looser rule for the box it finds 67.2%, against 18.7% for the ready-made model.
-- These are validation scores, used to choose settings. The final test hasn't been run.
+- These are validation scores, used to choose settings. In the **final test**, on 2,714 photos kept
+  apart, the last model scored 0.849 AP50. The ready-made one scored 0.298.
 - Every score, including the bad ones, is in [docs/results.md](docs/results.md).
 
 ## Status
@@ -48,7 +49,7 @@ People found, at no more than 0.1 false alarms per photo:
 | Camera person finder | Works, needs more kinds of water |
 | Driver's screen, recording and log | Works |
 | Picture database with fair splits | Works |
-| Sonar person finder | Next |
+| Sonar person finder | Trained, but fails with another sonar in a new lake. Not in use |
 | Following people between frames | Planned |
 | Search map from camera, sonar and position | Designed, see [docs/architecture.md](docs/architecture.md) |
 
@@ -98,6 +99,8 @@ Run each with `.venv/bin/python -m`, and add `--help` to see its options.
 | `hydrosearch.vision.simulate photo.jpg` | Make a dry-land photo look underwater |
 | `hydrosearch.lab.tune data/ready/val` | Compare raw, cleaned and combined views fairly |
 | `hydrosearch.lab.train` | Train the model. First run `uv sync --extra dev --extra train` (about 6 GB) |
+| `hydrosearch.lab.lake MODEL` | Try a sonar model in a new place |
+| `hydrosearch.lab.final MODEL --min-score 0.47` | Final camera score. Never tune on it |
 | `hydrosearch.lab.pack` | Make the ZIP to share |
 
 Our trained models are not published, because some of their training photos have no licence. To use
@@ -109,9 +112,9 @@ one you trained yourself, add `--model runs/train/best.onnx --min-score 0.5`.
 hydrosearch/
 ├── src/hydrosearch/
 │   ├── data/      get the photos ready:   fetch, prepare, land, library
-│   ├── vision/    one picture at a time:  clean, simulate, quality, detect
+│   ├── vision/    one picture at a time:  clean, simulate, quality, detect, sonar
 │   ├── live/      a running dive:         pipeline, watch, browser
-│   └── lab/       work done on land:      tune, train, pack
+│   └── lab/       work done on land:      tune, train, lake, final, pack
 │       └── yolox/     the YOLOX network, copied from the official code
 ├── tests/         one test file per module
 ├── share/         the guide and start buttons that go in the ZIP

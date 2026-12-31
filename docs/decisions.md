@@ -51,3 +51,10 @@ Every choice, why we made it, and what would change our mind. Newest at the bott
 | 45 | 2026-12-30 | The German lake is never used for training: day 1 is val, day 2 is test | It shows how we do in a new place | We have our own water |
 | 46 | 2026-12-30 | Predict misses from contrast left and size, not from murk x distance | It worked better in our test (docs/results.md) | The tub test disagrees |
 | 47 | 2026-12-30 | Our code is public under Apache 2.0. Photos and trained models stay private | Others can build on it with credit, and it matches YOLOX | Never |
+| 64 | 2026-12-30 | Every sonar picture is resized to 512 columns | UATD has 512 and 1,024 for the same view, so people had two shapes. Last epoch: 82.5% against 51.1% | We scale by distance and angle instead |
+| 65 | 2026-12-31 | The sonar model sees 640 x 640, the camera model stays at 416 x 416 | The live program runs the camera model at 416. One shared number had changed both | We measure speed on the robot |
+| 66 | 2026-12-31 | Sonar pictures are prepared in `vision/sonar.py`, for training and for use | Two copies would drift apart, and the model would see pictures it never learned from | Never |
+| 67 | 2026-12-31 | Training tries score thresholds down to 0.002, not 0.05 | Most sonar epochs never got near the false-alarm limit, so they were not compared fairly | Never |
+| 68 | 2026-12-31 | The sonar model is not ready for use, and its test split stays closed | It finds at most 0.2% of divers in a new lake | It works in a second place |
+
+Numbers 48 to 63 are on the `console-screen` branch.

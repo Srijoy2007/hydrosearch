@@ -1,3 +1,23 @@
+"""Teach YOLOX-Nano to find people underwater, starting from the ready-made model.
+
+    uv sync --extra dev --extra train                # once, about 6 GB
+    python -m hydrosearch.lab.train
+    python -m hydrosearch.lab.train --resume         # carry on after a stop
+
+After every epoch (one pass over the photos) it is scored on the val photos, underwater and on land.
+The model with the best average of the two is kept as best.onnx. It never opens the test photos.
+
+Everyday photos from data/land are mixed in, half of them made to look underwater. Without them the
+model forgets what a clothed person close to the camera looks like. --no-land leaves them out.
+
+The drowning photos have no licence, so don't publish a model that learned from them.
+--no-drowning leaves them out.
+
+--sonar trains a separate model on UATD's sonar pictures instead, and scores it on another recording
+session. Give it its own --out folder:
+
+    python -m hydrosearch.lab.train --sonar --out runs/sonar
+"""
 import argparse
 import copy
 import csv
@@ -17,26 +37,32 @@ from hydrosearch.lab.tune import MAX_FALSE, choose, score, to_pixels
 from hydrosearch.lab.yolox.yolo_head import YOLOXHead
 from hydrosearch.lab.yolox.yolo_pafpn import YOLOPAFPN
 from hydrosearch.lab.yolox.yolox import YOLOX
+from hydrosearch.vision import sonar
 from hydrosearch.vision.detect import YoloDetector, decode_yolox, letterbox
 from hydrosearch.vision.simulate import degrade
 
-READY, LAND = Path("data/ready"), Path("data/land")
+DATA = Path("data")
+READY, LAND = DATA / "ready", DATA / "land"
 NOT_EMPTY = Path(__file__).with_name("not_empty.txt")
-SIZE = 640
-MOST_PEOPLE = 20
-LOWEST_SCORE = 0.05
-THRESHOLDS = np.arange(LOWEST_SCORE, 0.95, 0.01).round(2).tolist()
+SIZE = 416              # the network sees 416 x 416 pixels, as it will on the robot
+MOST_PEOPLE = 20        # room for this many people in one photo
+# A new model gives low scores, even to real people. With 0.05 as the lowest threshold, most sonar
+# epochs never got near the false-alarm limit, so they were not compared fairly.
+LOWEST_SCORE = 0.002
+THRESHOLDS = [LOWEST_SCORE, 0.005, *np.arange(0.01, 0.95, 0.01).round(2).tolist()]
 GREY = (114, 114, 114)
 
 
-def read_index(folder, split):
+# ---------- photos ----------
 
+def read_index(folder, split):
+    """Index lines of one split, each with the full path of its photo."""
     lines = [json.loads(text) for text in (folder / "index.jsonl").read_text().splitlines()]
     return [{**x, "path": str(folder / x["file"])} for x in lines if x["split"] == split]
 
 
 def load_index(split, with_drowning):
-
+    """The underwater photos to use, without the ones wrongly labelled "nobody"."""
     if split == "test":
         raise ValueError("the test photos are for the final score only")
     skip = {line for line in NOT_EMPTY.read_text().splitlines() if not line.startswith("#")}
@@ -45,41 +71,41 @@ def load_index(split, with_drowning):
 
 
 def load_sonar(split):
+    """UATD's sonar pictures, listed in the database that data/library.py makes."""
     if split == "test":
-        raise ValueError("the test pictures are for final scores only")
-    db = sqlite3.connect("data/library/library.db")
+        raise ValueError("the test pictures are for the final score only")
+    db = sqlite3.connect(DATA / "library/library.db")
     files = db.execute("SELECT file FROM pictures WHERE source = 'uatd' AND split = ? "
                        "ORDER BY file", (split,)).fetchall()
     lines = []
     for (file,) in files:
         boxes = db.execute("SELECT left, top, right, bottom FROM labels "
                            "WHERE file = ? AND what = 'person'", (file,)).fetchall()
-        lines.append({"path": f"data/{file}", "source": "sonar", "boxes": boxes})
+        lines.append({"path": str(DATA / file), "source": "sonar", "boxes": boxes})
+    db.close()
     return lines
 
 
 def open_picture(line):
+    """Read a picture. Boxes are shares of the picture, so they still fit after a resize."""
     photo = cv2.imread(line["path"])
-    if line["source"] == "sonar":
-        photo = cv2.resize(photo,(512,photo.shape[0]),interpolation=cv2.INTER_AREA)
-        photo = cv2.convertScaleAbs(photo, alpha=5)
-    return photo
+    return sonar.prepare(photo) if line["source"] == "sonar" else photo
 
 
-def move(photo, boxes, rng):
+def move(photo, boxes, rng, size=SIZE):
     """Randomly mirror, zoom and shift a photo, and move its boxes the same way."""
     h, w = photo.shape[:2]
     if rng.random() < 0.5:
         photo = photo[:, ::-1]
         boxes = boxes * [-1, 1, 1, 1] + [w, 0, 0, 0]     # new left = w - old left - width
         boxes[:, 0] -= boxes[:, 2]
-    zoom = SIZE / max(h, w) * rng.uniform(0.6, 1.6)
+    zoom = size / max(h, w) * rng.uniform(0.6, 1.6)
     # Put the photo's middle near the square's middle, up to a quarter of the square away.
-    left, top = SIZE / 2 - np.array([w, h]) * zoom / 2 + rng.uniform(-SIZE / 4, SIZE / 4, 2)
-    square = cv2.warpAffine(photo, np.array([[zoom, 0, left], [0, zoom, top]]), (SIZE, SIZE),
+    left, top = size / 2 - np.array([w, h]) * zoom / 2 + rng.uniform(-size / 4, size / 4, 2)
+    square = cv2.warpAffine(photo, np.array([[zoom, 0, left], [0, zoom, top]]), (size, size),
                             flags=cv2.INTER_LINEAR, borderValue=GREY)
     corners = np.column_stack([boxes[:, :2], boxes[:, :2] + boxes[:, 2:]]) * zoom
-    corners = np.clip(corners + [left, top, left, top], 0, SIZE)
+    corners = np.clip(corners + [left, top, left, top], 0, size)
     boxes = np.column_stack([corners[:, :2], corners[:, 2:] - corners[:, :2]])
     # A person cut off by the edge keeps a box around what is left. Dropping it would teach
     # the model that an arm or a leg is nobody.
@@ -87,6 +113,7 @@ def move(photo, boxes, rng):
 
 
 def recolour(photo, rng):
+    """Random brightness, contrast and colour, because every stretch of water looks different."""
     photo = photo.astype(np.float32) * rng.uniform(0.75, 1.25, 3).astype(np.float32)
     middle = photo.mean()
     photo = (photo - middle) * rng.uniform(0.6, 1.3) + middle * rng.uniform(0.6, 1.3)
@@ -94,8 +121,8 @@ def recolour(photo, rng):
 
 
 class Photos(Dataset):
-    def __init__(self, lines, seed=0):
-        self.lines, self.seed = lines, seed
+    def __init__(self, lines, seed=0, size=SIZE):
+        self.lines, self.seed, self.size = lines, seed, size
 
     def __len__(self):
         return len(self.lines)
@@ -109,7 +136,7 @@ class Photos(Dataset):
         if line["source"] == "land" and rng.random() < 0.5:
             photo = degrade(photo, depth=rng.uniform(1, 8), distance=rng.uniform(0.5, 3),
                             murk=rng.uniform(0.05, 0.5), seed=int(rng.integers(1 << 30)))
-        photo, boxes = move(recolour(photo, rng), boxes, rng)   # the padding stays plain grey
+        photo, boxes = move(recolour(photo, rng), boxes, rng, self.size)   # plain grey padding
         # YOLOX wants one row per person: class, middle x, middle y, width, height.
         target = np.zeros((MOST_PEOPLE, 5), np.float32)
         boxes = boxes[:MOST_PEOPLE]
@@ -119,6 +146,7 @@ class Photos(Dataset):
 
 
 class Shuffled:
+    """The order of the photos: different in every epoch, and the same on every run."""
 
     def __init__(self, count, batch, seed=0):
         self.count, self.batch, self.seed, self.epoch = count, batch, seed, 0
@@ -135,7 +163,7 @@ class Shuffled:
 # ---------- model ----------
 
 def build_model():
-
+    """YOLOX-Nano with one class, starting from the ready-made weights."""
     channels = [256, 512, 1024]
     model = YOLOX(YOLOPAFPN(0.33, 0.25, in_channels=channels, depthwise=True),
                   YOLOXHead(1, 0.25, in_channels=channels, depthwise=True))
@@ -152,6 +180,7 @@ def build_model():
 
 
 def build_optimizer(model, rate):
+    """Weight decay pulls numbers towards zero. It suits the filters, not the offsets."""
     filters = [p for p in model.parameters() if p.ndim > 1]
     others = [p for p in model.parameters() if p.ndim <= 1]
     return torch.optim.SGD([{"params": filters, "weight_decay": 5e-4}, {"params": others}],
@@ -159,6 +188,7 @@ def build_optimizer(model, rate):
 
 
 def rate_at(step, steps, warmup, top):
+    """Learning rate: climb for a short while, then fall smoothly to a twentieth."""
     if step < warmup:
         return top * (step + 1) / warmup
     done = (step - warmup) / max(1, steps - warmup)
@@ -166,13 +196,15 @@ def rate_at(step, steps, warmup, top):
 
 
 class TorchDetector(YoloDetector):
+    """The model being trained, giving boxes exactly as YoloDetector does."""
 
-    def __init__(self, model, device):
+    def __init__(self, model, device, size=SIZE):
         self.model, self.device = model.eval(), device
-        self.size, self.min_score, self.person_class = SIZE, LOWEST_SCORE, 0
+        self.size, self.min_score, self.person_class = size, LOWEST_SCORE, 0
 
     @torch.no_grad()
     def many(self, photos):
+        """Boxes for several photos at once, which is much faster than one by one."""
         squares, ratios = zip(*(letterbox(photo, self.size) for photo in photos))
         batch = torch.from_numpy(np.stack(squares).transpose(0, 3, 1, 2).copy())
         outs = self.model(batch.to(self.device).float()).cpu().numpy()
@@ -180,6 +212,7 @@ class TorchDetector(YoloDetector):
 
 
 def evaluate(detector, lines):
+    """People found at no more than MAX_FALSE false alarms per photo, raw view."""
     photos = []
     for i in range(0, len(lines), 32):
         some = lines[i:i + 32]
@@ -189,11 +222,13 @@ def evaluate(detector, lines):
     return choose(score(photos, [], THRESHOLDS), "raw", MAX_FALSE)
 
 
-def export(model, path):
+def export(model, path, size=SIZE):
     model = copy.deepcopy(model).cpu().eval()
-    torch.onnx.export(model, torch.zeros(1, 3, SIZE, SIZE), str(path), opset_version=11,
+    torch.onnx.export(model, torch.zeros(1, 3, size, size), str(path), opset_version=11,
                       input_names=["images"], output_names=["output"], dynamo=False)
 
+
+# ---------- training ----------
 
 def train_epoch(model, average, optimizer, loader, step, steps, warmup, rate, device):
     model.train()
@@ -237,22 +272,27 @@ def main():
                         help="leave out the photos that have no licence")
     parser.add_argument("--no-land", action="store_true", help="leave out the everyday photos")
     parser.add_argument("--out", type=Path, default=Path("runs/train"), help="where to save")
-    parser.add_argument("--sonar", action="store_true", help="train on sonar pictures")
+    parser.add_argument("--sonar", action="store_true",
+                        help="train on sonar pictures instead of photos")
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(0)
-    train, val = (load_index(split, not args.no_drowning) for split in ("train", "val"))
-    vals = {"water": val}
-    if not args.no_land:
-        train, vals["land"] = train + read_index(LAND, "train"), read_index(LAND, "val")
     if args.sonar:
+        size = sonar.SIZE
         train, vals = load_sonar("train"), {"sonar": load_sonar("val")}
+    else:
+        size = SIZE
+        train, val = (load_index(split, not args.no_drowning) for split in ("train", "val"))
+        vals = {"water": val}
+        if not args.no_land:
+            train, vals["land"] = train + read_index(LAND, "train"), read_index(LAND, "val")
     if args.limit:
         train = train[::len(train) // args.limit + 1]
         vals = {name: v[::len(v) // args.limit + 1] for name, v in vals.items()}
-    print(f"{len(train)} training photos, val {({n: len(v) for n, v in vals.items()})}, on {device}")
+    counts = {name: len(lines) for name, lines in vals.items()}
+    print(f"{len(train)} training photos, val {counts}, on {device}")
 
     out = args.out
     if (out / "last.pt").exists() and not args.resume:
@@ -263,7 +303,7 @@ def main():
     optimizer = build_optimizer(model, args.rate)
     order = Shuffled(len(train), args.batch)
     # NOTE: OpenCV can freeze in copied processes, so each worker starts from scratch.
-    loader = DataLoader(Photos(train), batch_sampler=order, num_workers=args.workers,
+    loader = DataLoader(Photos(train, size=size), batch_sampler=order, num_workers=args.workers,
                         pin_memory=device == "cuda", persistent_workers=args.workers > 0,
                         multiprocessing_context="spawn" if args.workers else None)
     steps, first, step, best = args.epochs * len(order), 1, 0, -1.0
@@ -284,7 +324,7 @@ def main():
 
     def measure(epoch, loss, start):
         """Score the averaged model, log it, and return the average of people found."""
-        detector = TorchDetector(average, device)
+        detector = TorchDetector(average, device, size)
         rows = {name: evaluate(detector, lines) for name, lines in vals.items()}
         seconds = time.time() - start
         numbers = [round(row[what], 4) for row in rows.values()
@@ -293,11 +333,12 @@ def main():
             csv.writer(file).writerow([epoch, f"{loss:.3f}", *numbers, f"{seconds:.0f}"])
         found = ", ".join(f"{name} {row['recall']:.1%}" for name, row in rows.items())
         print(f"epoch {epoch}: loss {loss:.2f}, people found: {found}, {seconds:.0f} s", flush=True)
-        return sum(row["recall"] for row in rows.values()) / len(rows)
+        # NOTE: a plain float. A NumPy number in last.pt would stop --resume from reading it.
+        return float(sum(row["recall"] for row in rows.values()) / len(rows))
 
     if not args.resume:   # the ready-made model, measured the same way
         best = measure(0, float("nan"), time.time())
-        export(average, out / "best.onnx")
+        export(average, out / "best.onnx", size)
 
     for epoch in range(first, args.epochs + 1):
         start = time.time()
@@ -306,8 +347,8 @@ def main():
                                  args.rate, device)
         found = measure(epoch, loss, start)
         if found > best:
-            best = float(found)
-            export(average, out / "best.onnx")
+            best = found
+            export(average, out / "best.onnx", size)
         half = out / "last.pt.new"   # swapped in when complete, so a stop can't spoil it
         torch.save({"model": model.state_dict(), "average": average.state_dict(),
                     "optimizer": optimizer.state_dict(), "epoch": epoch, "step": step,

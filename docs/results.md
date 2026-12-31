@@ -184,3 +184,86 @@ map would call the spot empty: chance below 3%, starting from 10%.
   25% to 10.2%. That is still too many. A cautious version gave 0.4%, but cleared only 15% of looks.
 - The murk is simulated, and size was read from the true box. In real use it must come from the sonar's
   distance. A tub test has to confirm all of this.
+
+## Sonar person finder: does one picture width help? 2026-12-30
+
+YOLOX-Nano on UATD, 6,093 training pictures, 30 epochs each. Val is another recording session: 2,254
+pictures, 223 people. At most 0.1 false alarms per picture. UATD's columns are 1,024 wide in most
+training pictures and 512 in val, so the same person looked twice as wide in training.
+
+| Model sees | Picture width | Best epoch, as logged | Last epoch, scored again |
+|---|---|---|---|
+| 416 x 416 | as stored | 69.1% (18) | 73.1% |
+| 640 x 640 | as stored | 77.1% (7) | 51.1% |
+| 640 x 640 | all 512 | **88.8%** (16) | **82.5%** |
+
+- **One width helps.** Same settings otherwise: 82.5% against 51.1% at the last epoch.
+- The logs used 0.05 as the lowest threshold. Most epochs never got near 0.1 false alarms with it, so
+  the last column was scored again on 2026-12-31 with thresholds down to 0.002.
+- **88.8% is optimistic.** It is the best of 30 epochs that jump between 36% and 89% after epoch 5,
+  chosen on this same val set, and one session with 223 people is little to measure on.
+- One run each, so we don't know how much is luck.
+
+## The sonar model in a new place: the German lake, 2026-12-31
+
+`runs/sonar512/best.onnx` on all 1,193 sonar pictures of "dfki lake day 1", each with a diver. Another
+sonar, another lake. The labels are points, so a box that contains the point counts as found.
+
+| Picture given to the model | Found, at most 0.1 false alarms each |
+|---|---|
+| Coloured fan, as stored | 0.0% |
+| Flattened like UATD, 9 ways (5, 10 or 15 m, brightness x1, x2, x5) | 0.0% to 0.2% |
+
+- **It does not work there.** At best 2 divers in 1,193. Allowing any number of false alarms doesn't
+  help: it gives almost no boxes at all.
+- **The test itself works.** The same rule finds 217 of the 223 people in UATD val.
+- Likely reasons, not proven: a swimming diver above a striped table looks nothing like UATD's bodies,
+  another make of sonar, and training pictures of bodies from one session only.
+- The data doesn't state the sonar's range, and we worked out the fan's shape from the pictures.
+
+## Raw, cleaned or both, with the trained model, 2026-12-31
+
+The model trained on underwater and everyday photos, all 1,143 val photos (1,782 people). Cleaned views
+use the best of nine settings, picked on these same photos.
+
+| Most false alarms per photo | Raw | Cleaned | Raw + cleaned |
+|---|---|---|---|
+| 0.02 | 73.6% | 62.3% | **74.5%** |
+| 0.05 | **79.3%** | 72.4% | 79.0% |
+| 0.1 | 84.8% | 77.3% | **85.0%** |
+| 0.2 | 87.5% | 80.0% | **87.7%** |
+
+**Cleaning doesn't earn its cost.** Raw + cleaned is at most 0.9 points better and once worse, for about
+double the work. These four scenes are fairly clear, so this says little about murky water.
+
+## Final camera score, 2026-12-31
+
+All 2,714 test photos, raw view. Model and thresholds were chosen on val before this ran. **Used once:
+don't choose anything from it.** Made with `lab/final.py`.
+
+| Photos | People | Ready-made AP50 | Trained AP50 | Ready-made found | Trained found |
+|---|---|---|---|---|---|
+| All 2,714 | 3,671 | 0.298 | **0.849** | 18.2% | **81.4%** |
+| Drowning, 577 | 577 | 0.540 | **0.679** | 47.7% | **70.9%** |
+| VDD-C, 2,137 | 3,094 | 0.249 | **0.880** | 12.7% | **83.4%** |
+
+False alarms per photo: ready-made 0.102 (score above 0.32), trained 0.119 (score above 0.47).
+
+- The ready-made drowning score agrees with the 0.541 from 2026-12-27.
+- **It beats both scores to beat**, 0.541 and 0.294.
+- **About 3 in 10 people in the drowning photos are still missed.**
+- These are the same two datasets as in training, in other scenes. The lake (23.5%) says more about
+  truly new water.
+
+## The old sonar model under the new, stricter rule, 2026-12-31
+
+`runs/sonar512/best.onnx` on UATD val, scored with `lab/sonar_net/score.py`. The rule is now 1 false
+alarm per 100 pictures with nobody in them. This is the score the new network has to beat.
+
+| False alarms allowed per empty picture | People found (of 223) | Measured, on 2,031 empty pictures |
+|---|---|---|
+| **0.01** | **88.8%** | 0.0098 |
+| 0.02 | 88.8% | 0.0197 |
+| 0.1 | 89.2% | 0.0793 |
+
+Still the best of 30 epochs, chosen on this same val set, so it is optimistic.
