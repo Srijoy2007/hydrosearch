@@ -23,6 +23,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from . import gather, more_sonar
 from .fetch import DATA, SOURCES
 from .prepare import SAME, read_boxes
 
@@ -269,9 +270,19 @@ def show(db):
 def main():
     parser = argparse.ArgumentParser(description="List every picture we have in one database")
     parser.add_argument("--show", action="store_true", help="only print what is inside")
+    parser.add_argument("--more", nargs="*", metavar="set", choices=more_sonar.SETS,
+                        help="only add these sets from gather.py, or all of them")
     args = parser.parse_args()
     db = connect()
-    if not args.show:
+    if args.more is not None:
+        for name in args.more or more_sonar.SETS:
+            folder, read = more_sonar.SETS[name]
+            if not (DATA / "more_sonar" / folder).exists():
+                print(f"{name}: not gathered yet")
+                continue
+            source = gather.SETS[folder].sources[-1]
+            add(db, name, source.page, source.licence, list(read(DATA)))
+    elif not args.show:
         old = {}
         for folder in ("ready", "land"):
             for source, picture in indexed(folder, DATA):

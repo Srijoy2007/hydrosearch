@@ -234,7 +234,10 @@ def unpack(archive, folder):
 
 def get(name, data=DATA):
     """Return the local path of a source, downloading it only when needed."""
-    source = SOURCES[name]
+    return bring(SOURCES[name], data)
+
+
+def bring(source, data=DATA):
     target = data / source.path
     if not (target.exists() and target.stat().st_size == source.size
             and verify(target, source.checksum)):

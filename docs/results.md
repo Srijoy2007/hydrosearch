@@ -297,3 +297,269 @@ The German lake sonar was set to 10 m, 1.2 MHz, 512 beams and a 130 degree fan i
 
 **88.8% of people (198 of 223) at 0.0096 false alarms per picture without a person.** The same as before.
 Every UATD picture shows a person or an object, so this says nothing about false alarms on bare seabed.
+
+## Is the lake's 0.2% a mistake of ours? 2026-12-31
+
+Three checks on lake day 1 and UATD val, with `runs/sonar512` (old) and `runs/sonar_seed0` at epoch 19 or
+later, still training. One-off scripts, not in the repo.
+
+| Check | Result |
+|---|---|
+| Are the diver points in the right place? 9 pictures, by eye | Yes, each is on a bright echo |
+| Does our fan conversion spoil pictures? 56 UATD val people, drawn as a lake-style fan and back | Old: 48 found before, 44 after. Seed 0: 50 before, 43 after |
+| Does the model see divers but score them low? 100 lake pictures, scores down to 0.00001 | No. No box scores above about 0.001. At best 11 of 100 divers are inside any box |
+
+- **We found no mistake big enough to explain it.** The conversion costs some people, not nearly all.
+- By eye, UATD's bodies are small bright spots on black. The lake's diver is above a bright striped table.
+  So a new kind of background is the likely reason, not proven.
+
+## The issue: high scores on UATD, almost nothing in the lake, 2026-12-31
+
+The same YOLOX-Nano, trained on UATD with three random starts (`runs/sonar_seed0` to `2`, `best.onnx`).
+UATD val: 223 people, 1 false alarm per 100 empty pictures. Lake day 1: 1,193 pictures, each with a
+diver, at most 0.1 false alarms each, best of the 10 ways of showing the picture.
+
+| Model | UATD val | Lake |
+|---|---|---|
+| Old (`runs/sonar512`) | 88.8% (198) | 0.17% (2 divers) |
+| Seed 0 | 93.7% (209) | 0% |
+| Seed 1 | 89.7% (200) | 0% |
+| Seed 2 | 96.0% (214) | 0.08% (1 diver) |
+
+- **The model learned UATD, not people on sonar in general.** Never quote the UATD score without the lake.
+- **UATD val is a narrow test.** 216 of its 223 people come from 4 groups of near-copies, all show a body
+  model, and the best epoch was chosen on these same pictures. So these scores are optimistic.
+- **Luck matters:** three random starts gave 89.7% to 96.0%.
+- Likely causes, not tested one by one: another make of sonar, live divers and not a body model, and a
+  bright striped table behind the diver. Flattening the fan did not help, so shape alone is not the cause.
+- The lake has no empty pictures, so it can't give a normal false-alarm rate.
+
+## The lake test froze the computer, 2026-12-31
+
+A one-off script prepared pictures with 8 workers, faster than the GPU used them, and nothing made the
+workers wait. All 1,193 would need about 22 GB, and this computer has 14 GB. That is the most likely
+cause, not proven: the logs stop without an error. Only that run's output was lost.
+
+The new script prepared 8 pictures at a time under a hard memory limit. It finished in 4 minutes with at
+least 8.5 GB free at each check. **Long runs: small groups, a memory limit, and save along the way.**
+
+## Does each step of the sonar reader help? 2026-12-31
+
+311 people from UATD train, 15 groups of near-copies. "Stands out" is the brightest tenth of the person's
+box against the 1.5 m around it, in spreads of that background. No val, test or lake person was used.
+
+| Steps | Middle person | Weakest tenth | Worst group | Over 10% fainter |
+|---|---|---|---|---|
+| Distance only (before) | 7.48 | 4.04 | 3.92 | - |
+| + average every beam | 7.57 | 4.15 | 4.04 | 0% |
+| + correct each direction | 7.58 | 4.13 | 3.95 | 0% |
+| Both, echo channel | 7.66 | 4.18 | 4.08 | 0% |
+| Both, local contrast channel | **9.42** | **4.38** | **4.08** | 1% |
+
+- **A small gain in the echo, a bigger one in local contrast.** This is not a detection score. Only
+  training can show whether more people are found.
+- The fixed vertical line in lake pictures fell from 0.64 to 0.34 above its neighbours, so about half is
+  left.
+
+## People are fainter in the lake than in UATD, 2026-12-31
+
+186 UATD train people and 239 lake divers (day 1, val), after `vision/reader.py`. The brightest tenth of
+a 1.2 m window around each one. The last column compares it with 8 random places in the same picture.
+
+| Pictures | Faint (10%) | Middle | Bright (90%) | Brighter than random places |
+|---|---|---|---|---|
+| UATD | 3.38 | **5.65** | 6.69 | 99.5% |
+| UATD with `changes.random_steps` | 1.99 | **3.25** | 5.08 | 98.6% |
+| Lake | 2.85 | **3.33** | 4.26 | 99.0% |
+
+- **Cause:** the lake's background is about twice as uneven (spread 0.25 against 0.14), and the reader
+  divides by that spread. The lake's contrast really is lower, so the reader stays as it is.
+- **Fix:** training fades every object to 40 to 100% and makes the background uneven. The limits were
+  set before measuring. UATD now covers the lake's range.
+- This matches brightness only. Whether it finds more divers is not known until the network is trained.
+
+## Can the sonar network memorise 8 pictures? 2026-12-31
+
+8 UATD train pictures, 5 with a person, 15 objects in all. No fading, 300 steps, 88 seconds.
+Found means a score above 0.3.
+
+| Step | Heatmap loss | Box loss | Objects found | People found | False alarms |
+|---|---|---|---|---|---|
+| 1 | 4.666 | 0.577 | 0 of 15 | 0 of 5 | 0 |
+| 100 | 0.110 | 0.041 | 15 of 15 | 5 of 5 | 1 |
+| 300 | 0.007 | 0.018 | **15 of 15** | **5 of 5** | **0** |
+
+**The parts work together.** It was tested on the pictures it learned from, so this says nothing about
+new pictures.
+
+## More sonar pictures from other places, 2027-01-01
+
+Found by searching Zenodo, GitHub, Hugging Face, Figshare and the web. `data/gather.py` downloads
+them.
+Counts are from the zips or the authors' own files. Only `victims` has been opened and looked at.
+
+| Set | Pictures | Shows | Sonar | Labels | Licence |
+|---|---|---|---|---|---|
+| victims | 3,752 | 1,363 with a victim, the rest boats and planes | Oculus M1200d | Boxes | None stated |
+| basin | 5,274 | Divers in a tank in Bremen | Gemini 720i, Oculus M1200d | None | CC BY 4.0 |
+| umdd | 3,926 | A diver in a tank in Korea | Oculus M750d | Position from a pinger, no boxes | CC BY-NC 4.0 |
+| litter | about 8,156 | Ten kinds of litter in a harbour in Portugal | Kongsberg M3 | Boxes | CC BY 4.0 |
+
+- **About 21,100 pictures, 12,952 of them from the three sets with people.** They are video frames:
+  96% of the victims are more than 0.95 alike to the picture before. There are far fewer scenes.
+- `basin` is by the same team and partly the same sonar model as the lake, but another place. The
+  lake stays out of training (decision 45).
+- `basin` and `umdd` also hold camera pictures of the same moment, which "the camera teaches the
+  sonar" needs (`architecture.md`).
+
+Not taken: AquaScan-1K, SDVDs and Bath (side-scan sonar, another kind of picture), simulated sets,
+and UXO (96 GB). LSOD, RGBS50 and UMOD are only on Baidu, which needs an account.
+
+### Range and shape of the new sonars, 2027-01-01
+
+| Set | Angle | Range | Where the range comes from |
+|---|---|---|---|
+| basin 2 | 60 degrees | 10 m | The team's table (zenodo.org/records/10373154), matched by time |
+| umdd | 130 degrees | 13 m | Its own table |
+| basin 1 | 120 degrees | 12, 10 or 7.5 m | Worked out: 1,448, 1,206 or 904 rows at the sonar's 8 mm step |
+| victims | 130 degrees | About 5 m | **A guess** from body size: the middle box is 159 pixels long, taken as 1.7 m |
+| litter | Unknown | Unknown | - |
+
+The fan fitted 95% or more of the victim pictures' lit area in the seven largest size groups.
+
+## Our own sonar network, first full run, 2027-01-01
+
+`runs/sonar_net0`: 30 epochs on UATD train only. The best epoch is 5; later ones overfit (87.0% at 30).
+
+| Test | Old YOLOs | Our network |
+|---|---|---|
+| UATD val, 1 false alarm per 100 empty pictures | 88.8 to 96.0% | 91.9% |
+| Lake day 1, at most 0.1 false alarms per picture | 0 to 0.17% (0 to 2 of 1,193) | **3.44% (41)** |
+
+The lake again, with the same boxes against a diver's place in another picture as the luck level:
+
+| Lowest score | Divers found | Wrong picture | False alarms per picture |
+|---|---|---|---|
+| 0.03 | 3.4% | 0% | 0.03 |
+| 0.024 | 5.7% | 0.1% | 0.10 |
+| 0.01 | 24.1% | 1.3% | 0.97 |
+| 0.002 | 70.7% | 9.5% | 9.3 |
+
+- **It is not ready.** At the score limit chosen on UATD (0.37) it finds nobody in the lake.
+- **But it reacts to divers.** The diver is the strongest box in 20% of pictures, against 1% by luck,
+  and in the top three in 41%, against 4%. The scores are far too low.
+- The 41 divers come from 15 separate moments in all four recordings.
+- On UATD val, one recording still has 0% found.
+- The saved model gives the same 91.9% on UATD val as in training, so it is loaded correctly.
+
+## New sonar data ready for training, 2027-01-01
+
+| Set | Pictures | Used for training | Why not the rest |
+|---|---|---|---|
+| UATD train | 6,093 | 6,048 | 45 near-copies of val |
+| victims | 3,752 | 3,752 (1,363 with a victim) | - |
+| umdd | 3,926 | 3,473 | No clear echo near the diver, or closer than 1.5 m |
+| basin_oculus | 3,847 | 3,847 | - |
+| basin_gemini | 1,427 | 0 | Nobody marked the diver |
+| litter | 8,156 | 0 | Range unknown, so no true size |
+| swimmers (28 videos, 2 pictures a second) | 2,200 | 0 | Not marked, range unknown |
+| **All** | **29,401** | **17,120, of them 9,613 with a person** | |
+
+Does the marking rule find the diver? One in eight umdd pictures, against the same distance in a wrong
+direction:
+
+| Distance | Marked | Marked in a wrong direction |
+|---|---|---|
+| Under 1.5 m, so not used | 62% | 62% |
+| 1.5 to 3 m | 88% | 19% |
+| 3 to 5 m | 95% | 7% |
+| 5 to 7 m | 93% | 24% |
+| 7 to 9 m | 79% | 18% |
+| 9 to 11 m | 91% | 26% |
+
+- basin_oculus: 321 of 321 marked, all 3.0 to 4.1 m ahead. A few of both sets were checked by eye.
+- basin_gemini: at the five range changes where the scene stayed still, the pictures before and after match
+  best (0.96 to 0.98) with the ranges we worked out.
+- **Far fewer scenes than pictures.** basin_oculus is one recording and umdd is 17 in one tank.
+- 0.458 s per step, 16.3 minutes per pass, 4.3 GB on the graphics card, 7 GB of memory left.
+
+## Sonar network with the new data, 2027-01-01
+
+`runs/sonar_net1`: the same network, trained on UATD, victims, umdd and basin_oculus (17,120 pictures).
+Planned for 15 epochs, stopped after 8 because UATD val kept falling. Best epoch on UATD val: 2.
+
+| Epoch | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| People found, UATD val | 18.8% | **86.6%** | 85.2% | 83.0% | 79.8% | 77.1% | 81.2% | 75.3% |
+
+| | `sonar_net0`, UATD only | `sonar_net1`, new data too |
+|---|---|---|
+| UATD val, 1 false alarm per 100 empty pictures | **91.9%** | 86.6% |
+| Lake day 1, at most 0.1 false alarms per picture | 3.44% (41 of 1,193) | **25.06% (299)** |
+| Lake day 1, at the score limit chosen on UATD | 0% | **11.15% (133)**, 0.028 false alarms |
+| Lake day 1, boxes against a diver in another picture | 0.1% | 0.08% (1) |
+
+- **The new data helps in a new place:** about seven times as many lake divers, and not by luck.
+- **It is still not ready.** It misses three of four divers in the lake.
+- The 25% uses a score limit chosen on the same lake pictures, so it is optimistic. 11% is the fairer one.
+- One seed each, and the runs differ in steps too, so the exact gain is uncertain.
+- One UATD val recording still has 0% found.
+
+## Swimmer videos marked, 2027-01-01
+
+| | First marks, by the user | After Claude's corrections |
+|---|---|---|
+| Person | 223 | 417 |
+| Nobody | 441 | 0 |
+| Unsure | 96 | 343 |
+
+- With the pictures in between filled in: **1,199 pictures with a person, from 17 of the 28 videos**.
+- 197 of the user's 223 clicks were kept as they were. The first marks are in
+  `data/marks/swimmers_first_try.csv`.
+- 50 filled-in pictures, up to three per video, were checked by eye. All sat on or close to the person.
+- The other 11 videos are left out. They show clouds, probably bubbles, or a cluttered tank.
+- 1,195 are ready for training: 889 `tank_divers` and 306 `swimmers`. The range of one video doesn't fit
+  the grid.
+
+### How clearly people stand out, 60 pictures of each set
+
+| Set | Echo at the person | 98% of the picture is below |
+|---|---|---|
+| UATD | 7.8 | 1.4 |
+| basin_oculus | 4.5 | 1.3 |
+| tank_divers | 7.4 (was 2.0) | 4.6, because of the tank wall |
+| swimmers | 7.6 (was 2.3) | 1.0 |
+
+### Cost of the EchoRay parts, batch of 8, without loading pictures
+
+| Parts | Seconds per step | Graphics memory |
+|---|---|---|
+| None | 0.264 | 4.0 GB |
+| ray | 0.352 | 4.6 GB |
+| yolox | 0.297 | 4.6 GB |
+| ray, yolox, blind | 0.387 | 5.3 GB |
+
+Not trained yet, so we don't know if they help.
+
+## Why does the network miss divers in the lake? 2027-01-01
+
+Here a diver counts as found when a detection's middle is within 1 m. Usually the box must contain
+the point, which is stricter, so don't mix the two. At most 0.1 false alarms per picture.
+
+| Method | Pictures | Strongest spot is the diver | Found |
+|---|---|---|---|
+| `sonar_net0`, epoch 5 | every third, 398 | 21% | 5% |
+| `sonar_net1`, epoch 2 (best on UATD val) | every third, 398 | 45% | 34% |
+| `sonar_net1`, epoch 8 | every third, 398 | 57% | 35% |
+| Brightest smoothed echo, no network | all 1,193 | 70% | 41% |
+| The same, minus the recording's usual picture | all 1,193 | **85%** | **52%** |
+| The same, minus the 40 pictures before | nearly all | 78% | 42% |
+
+- **The network is worse than simply taking the brightest spot.**
+- **Distance decides it.** `sonar_net1` at epoch 2 finds 77% at 3 to 4 m and 0% beyond 5 m. Beyond 5 m,
+  48% of the divers are over a bright striped platform.
+- **UATD val picks the wrong epoch.** From epoch 2 to 8 it fell from 86.6% to 75.3%, and the lake didn't.
+- A fixed object 3 m ahead on the left causes many of the false alarms.
+- In 19 to 33% of the right detections the box misses the point, so the usual score counts them as wrong.
+- Movement can't find a person who lies still, so it may only add to the network, never replace it.
+- We have now studied these lake pictures closely. They are no longer a fair final test.

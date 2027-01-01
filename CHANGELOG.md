@@ -19,10 +19,26 @@ number → commit → `git tag -a v0.2.0 -m "what changed"`.
 
 ## Unreleased
 
+- `lab/sonar_net/network.py` has three EchoRay parts, switched on with `train.py --parts`
+- The library has `tank_divers` and `swimmers`, from the marked sonar videos
+- `data/mark.py` marks the diver in sonar pictures by hand, with a click
+- `lab/sonar_net/train.py --more` also trains on the victims, umdd and basin_oculus sets
+- `data/more_sonar.py` and `data/library.py --more` add the gathered sets to the library, and mark the
+  diver in umdd and basin_oculus
+- `vision/fans.py` reads the fan pictures of four more sonars, through `vision/reader.py`
+- `data/gather.py` downloads open sonar pictures from other places and keeps only the sonar files
+- `lab/sonar_net/lake.py` tries our sonar network on lake day 1, by the same rules as the YOLO test
+- `lab/sonar_net/train.py` trains our sonar network, resumes, and stops before memory runs out
+- `lab/sonar_net/losses.py`: focal loss for the heatmap and CIoU for the boxes
+- `lab/sonar_net/network.py`: our own sonar network, 1.5 million weights, with a heatmap and boxes
+- `lab/sonar_net/targets.py` turns boxes and points into the heatmaps the sonar network learns from
+- `lab/sonar_net/pictures.py` loads sonar pictures, all ten kinds of object, and the sonar settings
+- `lab/sonar_net/changes.py` fades objects and roughens the background in sonar training pictures
+- `vision/reader.py` turns UATD and lake sonar pictures into one common form and moves their labels.
+  It replaces the 0.05 m grid that was in `vision/sonar.py`
 - The picture database keeps the sonar's frequency, beams, range in the lake, and groups of near-copies
 - `lab/train.py --seed` repeats a run with other luck. The averaged model now covers about 1,000 steps
 - `lab/sonar_net/score.py` scores sonar models at 1 false alarm per 100 empty pictures
-- `vision/sonar.py` redraws sonar pictures at 0.05 m per cell, with brightness compared by range
 - `lab/train.py --sonar` trains a sonar person finder. Camera training is back at 416 x 416 pixels
 - `vision/sonar.py` prepares sonar pictures the same way for training and for use
 - `lab/lake.py` tries the sonar model on another sonar in a German lake
