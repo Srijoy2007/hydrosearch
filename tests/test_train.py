@@ -100,3 +100,15 @@ def test_the_camera_model_keeps_the_size_the_robot_uses():
     for size in (416, 640):
         square, _ = train.move(photo, np.zeros((0, 4)), np.random.default_rng(0), size)
         assert square.shape == (size, size, 3)
+
+
+def test_near_copies_are_left_out(tmp_path, monkeypatch):
+    names = [n for n in train.NEAR_COPIES.read_text().splitlines() if not n.startswith("#")]
+    assert len(names) == len(set(names)) == 98
+    db = library.connect(tmp_path)
+    library.add(db, "uatd", "", "", [
+        {"file": file, "sensor": "sonar", "place": "p", "split": "train", "labels": []}
+        for file in (names[0], "library/uatd/kept.png")])
+    db.close()
+    monkeypatch.setattr(train, "DATA", tmp_path)
+    assert [x["path"] for x in train.load_sonar("train")] == [str(tmp_path / "library/uatd/kept.png")]

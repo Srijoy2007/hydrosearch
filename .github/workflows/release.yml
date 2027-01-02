@@ -1,0 +1,31 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write     # to publish the release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Check that the tag matches the version
+        run: grep -qxF "__version__ = \"${GITHUB_REF_NAME#v}\"" src/hydrosearch/__init__.py
+      - name: Take this version's notes from the changelog
+        run: |
+          awk -v start="## ${GITHUB_REF_NAME#v}," \
+            '/^## /{on = index($0, start) == 1; next} on' CHANGELOG.md > notes.md
+          grep -q . notes.md
+      - run: uv build
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}

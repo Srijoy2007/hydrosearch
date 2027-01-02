@@ -48,7 +48,7 @@ flowchart LR
 |---|---|---|---|
 | View check | `quality.py`, contrast | No | Built |
 | Camera person finder | YOLOX-Nano, larger if the computer allows | Yes | Trained |
-| Sonar person finder | YOLOX on sonar pictures, trained on UATD | Yes | Trained, but fails in a new place |
+| Sonar person finder | Our own network, `lab/sonar_net` | Yes | Trained, finds 25.1% in a new place. Not ready |
 | Tracker | Links boxes from frame to frame | No | To build |
 | Position estimate | Particle filter: motion, depth, sonar against the map | No | To build |
 | Shared map | 10 cm grid, chances updated with Bayes' rule | No | To build |
@@ -78,6 +78,48 @@ All finders send this, so a new sensor or model can be added without changing th
 | Clear, above about 2 m visibility | Leads | Gives the distance |
 | Murky, 0.6 to 2 m | Confirms up close | Leads |
 | Muddy, below 0.6 m | Ignored | Alone. Alerts say "shape only" |
+
+## Camera and sonar combination
+Notes for the main brain. Nothing here is built yet.
+
+### Idea: the camera teaches the sonar (CMHD, noted 2027-01-01)
+CMHD is cross-modal heterogeneous distillation. A large camera model that is already trained (the
+teacher) helps to train a small sonar model (the student). It comes from a summary the user shared.
+We haven't read the paper itself.
+
+1. Record camera and sonar of the same scene at the same time.
+2. The teacher is frozen. It looks at the photo and says how sure it is that something is there, and
+   what it is.
+3. The student looks at the sonar picture. It learns from the sonar labels and from the teacher.
+4. The teacher only counts where it is at least 0.5 sure of both answers.
+5. The teacher never teaches the box. Camera and sonar see shapes and places differently, so boxes
+   come from sonar labels only.
+6. After training the teacher is thrown away. The robot runs only the student, at no extra cost.
+
+`total = (5 box + object + kind) + (0.5 object from teacher + 0.1 kind from teacher)`
+
+The object part from the teacher uses cross-entropy, the kind part KL divergence. Both are averaged
+over the places where the teacher counts.
+
+| Their result | mAP |
+|---|---|
+| YOLOX-Nano, sonar only | about 67.0% |
+| YOLOX-S-Ghost, sonar only | 77.0% |
+| The same, taught by a sonar model | 75.5% |
+| The same, taught by a camera model | 79.6% |
+
+So the camera teacher adds 2.6 points. The "+12" in the summary is against the smaller Nano model.
+
+**Where it fits:** it helps to train the sonar finder. While the robot runs, the finders still never
+talk to each other, and the shared map combines them ("Who to believe" and "Alerts").
+
+**Before we can use it:**
+- Paired recordings that we may train on. The German lake is never used for training (decision 45).
+- A way to match a place in the photo to a place in the sonar picture. A camera gives no distance, a
+  sonar no height.
+- A change for our network. It has one heatmap per kind, not separate object and kind outputs.
+- Clear water. In murky water the teacher is unsure and teaches nothing.
+- A teacher trained without the drowning photos, if we ever want to share the student.
 
 ## Alerts
 1. **Possible:** one sensor saw something over several frames.

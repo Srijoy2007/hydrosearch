@@ -30,34 +30,3 @@ def test_a_point_moves_with_the_flattened_fan():
 
 def test_near_is_at_the_top():
     assert sonar.unfan_point(466, 500, 512, 1000)[1] < sonar.unfan_point(466, 100, 512, 1000)[1]
-
-
-#NOTE: 1.7 m bar
-def target(distance, reach):
-    rows, beams = round(reach * 103), 512
-    polar = np.random.default_rng(0).rayleigh(4, (rows, beams)).astype(np.float32)
-    r = (np.arange(rows)[:, None] + 0.5) / rows * reach
-    angle = np.radians(((np.arange(beams) + 0.5) / beams * 2 - 1) * 60)
-    across, ahead = r * np.sin(angle), r * np.cos(angle)
-    polar[(abs(across) < 0.85) & (abs(ahead - distance) < 0.2)] = 100
-    return polar
-
-
-def test_a_person_has_the_same_size_at_every_distance():
-    for distance, reach in ((5, 10), (5, 25), (20, 25)):
-        echo = sonar.channels(target(distance, reach), reach, 60, 512)[0]
-        ys, xs = np.nonzero(echo > 5)
-        assert abs(xs.max() - xs.min() + 1 - 1.7 / sonar.CELL) <= 3
-        assert abs(ys.mean() * sonar.CELL - distance) < 0.1
-
-
-def test_a_louder_sonar_gives_the_same_picture():
-    quiet = target(5, 10)
-    before, after = (sonar.channels(p, 10, 60, 512)[0] for p in (quiet, quiet * 3))
-    assert abs(before - after).mean() < 0.02
-
-
-def test_cells_outside_the_fan_are_empty():
-    made = sonar.channels(target(5, 10), 10, 60, 512)
-    assert made.shape == (4, *sonar.GRID)
-    assert (made[:, made[3] == 0] == 0).all()

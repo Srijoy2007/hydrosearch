@@ -1,24 +1,10 @@
-"""Get a sonar picture ready for the sonar person finder.
 
-The model learned from UATD pictures: every column is one direction, every row is one distance, and
-the nearest row is at the top. Training and use must prepare pictures the same way, so both use this
-file.
-
-    photo = prepare(photo)                       # a UATD picture
-    flat = unfan(uncolour(fan), columns, rows)   # a coloured fan, turned into the same layout
-"""
 import cv2
 import numpy as np
 
 SIZE = 640          # the sonar model sees 640 x 640 pixels. The camera model sees 416 x 416
 WIDTH = 512         # UATD pictures are 512 or 1024 columns wide for the same view
 BRIGHTER = 5        # raw echoes are very dark
-
-CELL = 0.05                 # metres per grid cell
-GRID = (512, 896)           # rows ahead, columns across: 25.6 m x 44.8 m
-FAR = 25.0                  # metres. The range channel is 1 here
-SMOOTH = 15                 # neighbouring rows that share one usual brightness
-LEAST_SPREAD = 0.1          # stops a division by almost zero in rows with no echoes
 
 # The fan in the German lake pictures, measured on the pictures: 932 x 514 pixels.
 FAN_TIP = (466, 514)    # where the sonar is: middle of the bottom edge
@@ -63,40 +49,3 @@ def unfan_point(x, y, columns, rows):
     angle = np.degrees(np.arctan2(right, up))
     return ((angle + FAN_HALF) / (2 * FAN_HALF) * (columns - 1),
             np.hypot(right, up) / FAN_REACH * (rows - 1))
-
-def shrink(polar,reach):
-    rows = min(len(polar),round(reach/CELL))
-    return cv2.resize(polar.astype(np.float32),(polar.shape[1],rows),interpolation=cv2.INTER_AREA)
-
-def level(polar):
-#NOTE: how much each echo stands out from usual echo 
-    y = np.log1p(polar.astype(np.float32))
-    usual = np.median(y,axis=1,keepdims=True) 
-    spread = np.median(np.abs(y-usual),axis=1,keepdims=True)
-    usual,spread = (cv2.blur(v,(1,SMOOTH)) for v in (usual,spread))
-    return np.clip((y-usual)/(1.4826*spread+LEAST_SPREAD),-3,8)
-
-def grid():
-#NOTE: range in meters and angle in radians
-    rows , columns = GRID 
-    ahead = (np.arange(rows,dtype=np.float32)[:,None]+0.5) * CELL 
-    across = (np.arange(columns,dtype=np.float32)[None]+0.5-columns/2)*CELL 
-    return np.hypot(across,ahead),np.arctan2(across,ahead)
-
-def to_metres(polar,reach,half_angle):
-
-    rows, beams = polar.shape
-    r, angle = grid()
-    half = np.radians(half_angle)
-    row = r / reach * rows - 0.5                        # -0.5: a row's value sits in its middle
-    beam = (angle + half) / (2 * half) * beams - 0.5
-    echo = cv2.remap(polar.astype(np.float32), beam.astype(np.float32), row.astype(np.float32),
-                     cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    valid = ((r <= reach) & (np.abs(angle) <= half)).astype(np.float32)
-    return echo * valid, valid
-
-def channels(polar,reach,half_angle,beams):
-    echo, valid = to_metres(level(shrink(polar, reach)), reach, half_angle)
-    r, _ = grid()
-    beam_width = np.radians(2 * half_angle) / beams
-    return np.stack([echo, r / FAR * valid, r * beam_width * valid, valid]).astype(np.float32)

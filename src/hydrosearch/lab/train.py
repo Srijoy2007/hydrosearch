@@ -44,6 +44,7 @@ from hydrosearch.vision.simulate import degrade
 DATA = Path("data")
 READY, LAND = DATA / "ready", DATA / "land"
 NOT_EMPTY = Path(__file__).with_name("not_empty.txt")
+NEAR_COPIES = Path(__file__).with_name("near_copies.txt")
 SIZE = 416              # the network sees 416 x 416 pixels, as it will on the robot
 MOST_PEOPLE = 20        # room for this many people in one photo
 # A new model gives low scores, even to real people. With 0.05 as the lowest threshold, most sonar
@@ -74,11 +75,14 @@ def load_sonar(split):
     """UATD's sonar pictures, listed in the database that data/library.py makes."""
     if split == "test":
         raise ValueError("the test pictures are for the final score only")
+    skip = set(NEAR_COPIES.read_text().splitlines())
     db = sqlite3.connect(DATA / "library/library.db")
     files = db.execute("SELECT file FROM pictures WHERE source = 'uatd' AND split = ? "
                        "ORDER BY file", (split,)).fetchall()
     lines = []
     for (file,) in files:
+        if file in skip:    #NOTE: near-copy
+            continue
         boxes = db.execute("SELECT left, top, right, bottom FROM labels "
                            "WHERE file = ? AND what = 'person'", (file,)).fetchall()
         lines.append({"path": str(DATA / file), "source": "sonar", "boxes": boxes})
@@ -251,7 +255,7 @@ def train_epoch(model, average, optimizer, loader, step, steps, warmup, rate, de
         total += loss.item()
         step += 1
         # The average of recent models is steadier than any one of them.
-        keep = 0.9998 * (1 - math.exp(-step / 2000))
+        keep = 0.999 * (1 - math.exp(-step / 200))
         with torch.no_grad():
             for slow, fast in zip(average.state_dict().values(), model.state_dict().values()):
                 if slow.is_floating_point():
@@ -275,10 +279,11 @@ def main():
     parser.add_argument("--sonar", action="store_true",
                         help="train on sonar pictures instead of photos")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--seed",type=int,default=0)
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    torch.manual_seed(0)
+    torch.manual_seed(args.seed)
     if args.sonar:
         size = sonar.SIZE
         train, vals = load_sonar("train"), {"sonar": load_sonar("val")}
@@ -301,9 +306,10 @@ def main():
     model = build_model().to(device)
     average = copy.deepcopy(model).eval()
     optimizer = build_optimizer(model, args.rate)
-    order = Shuffled(len(train), args.batch)
+    order = Shuffled(len(train), args.batch,args.seed)
     # NOTE: OpenCV can freeze in copied processes, so each worker starts from scratch.
-    loader = DataLoader(Photos(train, size=size), batch_sampler=order, num_workers=args.workers,
+    loader = DataLoader(Photos(train, args.seed, size), batch_sampler=order,
+                        num_workers=args.workers,
                         pin_memory=device == "cuda", persistent_workers=args.workers > 0,
                         multiprocessing_context="spawn" if args.workers else None)
     steps, first, step, best = args.epochs * len(order), 1, 0, -1.0

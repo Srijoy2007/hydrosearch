@@ -46,7 +46,7 @@ def test_sonar_sessions_with_bodies_stay_apart():
 
 def test_sonar_pictures_are_kept_exactly_and_broken_labels_skipped(tmp_path):
     echoes = np.random.default_rng(0).integers(0, 30, (200, 100), np.uint8)
-    notes = ("<range>10.0</range><soundspeed>1466.1</soundspeed><width>100</width>"
+    notes = ("<range>10.0</range><soundspeed>1466.1</soundspeed><frequency>1200k</frequency><width>100</width>"
              "<height>200</height><object><name>human body</name><bndbox><xmin>10</xmin>"
              "<ymin>20</ymin><xmax>30</xmax><ymax>60</ymax></bndbox></object>")
     broken = notes.replace("<xmax>30<", "<xmax>9<")
@@ -59,6 +59,7 @@ def test_sonar_pictures_are_kept_exactly_and_broken_labels_skipped(tmp_path):
     (tmp_path / "library/uatd").mkdir(parents=True)
     [made] = library.uatd_part((archive, 0, 1, tmp_path))
     assert made["labels"] == [("person", [0.1, 0.1, 0.3, 0.3])]
+    assert (made["frequency"], made["beams"], made["range"]) == (1200, 100, 10)
     assert (cv2.imread(str(tmp_path / made["file"]), 0) == echoes).all()
 
 
@@ -73,3 +74,22 @@ def test_altered_copies_and_repeated_frames_are_skipped(tmp_path):
             z.writestr(f"d/train/labels/{name}.txt", "0 0.5 0.5 0.2 0.2")
     made = list(library.diver_camera(tmp_path))
     assert [p["file"].split("/")[-1] for p in made] == ["1650000001_5.jpg", "1650000003_5.jpg"]
+
+
+def test_near_copies_share_a_recording():
+    rng = np.random.default_rng(0)
+    scenes = [cv2.GaussianBlur(rng.random((400, 200)).astype(np.float32), (0, 0), 9) for _ in "ab"]
+    scenes = [((s - s.min()) / np.ptp(s) * 200) for s in scenes]
+    photos = [np.clip(s + rng.normal(0, 5, s.shape), 0, 255) for s in scenes for _ in range(3)]
+    assert library.group([library.fingerprint(p, 10) for p in photos]) == [0, 0, 0, 1, 1, 1]
+
+
+def test_an_older_database_gets_the_new_columns(tmp_path):
+    db = library.connect(tmp_path)
+    for name in library.ADDED:
+        db.execute(f"ALTER TABLE pictures DROP COLUMN {name}")
+    db.commit()
+    db.close()
+    db = library.connect(tmp_path)
+    library.add(db, "s", "page", "licence", [picture("a", frequency=720, beams=512)])
+    assert db.execute("SELECT frequency, beams FROM pictures").fetchone() == (720, 512)
