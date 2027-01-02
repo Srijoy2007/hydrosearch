@@ -57,15 +57,20 @@ For an imaging sonar. The v1 robot's single-beam sonar can't use it.
    - [ ] After that, try EchoRay's ideas (its PDF is in this folder), each compared on the same
          pictures: a layer that looks along the sonar's rays, YOLOX's early layers behind a gate that
          starts closed, and no range, blur or settings. The lake stays test only (decision 45).
-   - [ ] Step 4: paste people and objects sideways. Step 5: `checker.py`.
+   - [ ] Step 4: paste people and objects sideways. Step 5: `checker.py`, written but not
+         scored.
    - [ ] Step 6: the lake once, then UATD test once.
 4. [ ] More kinds of body pictures: other sessions, sonars and places. This matters most.
    - [x] `data/gather.py` downloads four open sets into `data/more_sonar`. See `results.md`.
    - [x] Readers (`vision/fans.py`), labels and library (`data/more_sonar.py`) for the new sets.
    - [x] Mark the divers in the swimmer videos. basin_gemini is left out (decision 91).
    - [ ] Find the range of `litter`.
-   - [ ] Train with the swimmer videos, then the same with `--parts ray yolox blind`. Compare on UATD
-         val and lake day 1.
+   - [x] Movement, cluttered backgrounds, a 1 m score and a fixed number of epochs (decisions 92 to 96).
+   - [ ] Movement while the sonar itself moves. Now it must stand still.
+   - [ ] Find a new place with people on sonar for the final test. We have studied the lake too closely.
+   - [x] Train with the swimmer videos and backgrounds: 8.8% on the lake after 14 epochs, worse.
+   - [x] Short run with `--parts ray yolox blind`: 20.2% on the lake, not better than `sonar_net1`.
+   - [ ] Leave out `basin_oculus` until it is marked again. Most marks are on a fixed object.
    - [x] Train again with them and compare on the same val pictures and lake day 1. Lake 25.1%,
          was 3.4%. UATD val 86.6%, was 91.9%. Still not ready.
 5. [ ] Pictures of bare seabed. Every UATD picture has a person or an object in it.

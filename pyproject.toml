@@ -16,6 +16,8 @@ dependencies = ["numpy>=2.0", "opencv-python>=4.10"]
 dev = ["pytest>=8", "ruff>=0.6"]
 # Only for training. About 6 GB, so nothing else needs it.
 train = ["torch>=2.6", "onnx>=1.17"]
+# Only to draw the score charts.
+charts = ["matplotlib>=3.9"]
 
 [tool.setuptools.dynamic]
 version = { attr = "hydrosearch.__version__" }
@@ -24,7 +26,7 @@ version = { attr = "hydrosearch.__version__" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-hydrosearch = ["live/*.html"]
+hydrosearch = ["live/*.html", "lab/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

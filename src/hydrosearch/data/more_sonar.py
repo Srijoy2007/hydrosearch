@@ -17,6 +17,8 @@ UMDD_RANGE, OCULUS_RANGE = 13.0, 10.0
 NEAREST = 1.5                   #NOTE: metres
 SEARCH = 1.0                    #NOTE: metres
 BLUR = 0.2                      #NOTE: metres
+BESIDE = 5                      #NOTE: pictures each side
+FAN_SIDE = 0.5                  #NOTE: half width by reach
 CLEAR = 1.5                     #NOTE: against the rest
 MOST = 95                       #NOTE: percent of the rest
 #NOTE: picture height: tip below, reach, metres
@@ -77,13 +79,17 @@ def scenes(prints, alike=0.9):
     return numbers
 
 
-#NOTE: pixels of a fan
-def brightest(photo, reach, near=None):
+#NOTE: half size, smooth
+def soften(photo, reach):
     photo = cv2.resize(photo, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
-    rows, columns = photo.shape[:2]
-    metre = rows / reach
     grey = cv2.cvtColor(photo, cv2.COLOR_BGR2GRAY).astype(np.float32)
-    grey = cv2.GaussianBlur(grey, (0, 0), BLUR * metre)
+    return cv2.GaussianBlur(grey, (0, 0), BLUR * len(grey) / reach)
+
+
+#NOTE: pixels of a fan
+def brightest(grey, reach, near=None):
+    rows, columns = grey.shape
+    metre = rows / reach
     y, x = np.mgrid[:rows, :columns]
     far = np.hypot(x - columns / 2, rows - y)
     inside = (far > NEAREST * metre) & (far < rows * 0.98)
@@ -100,6 +106,19 @@ def brightest(photo, reach, near=None):
     if grey[row, column] - usual < CLEAR * (np.percentile(grey[rest], MOST) - usual):
         return None
     return (column + 0.5) / columns, (row + 0.5) / rows
+
+
+#NOTE: drops lonely jumps
+def steady(places, reach):
+    kept = []
+    for i, place in enumerate(places):
+        near = [p for p in places[max(i - BESIDE, 0):i + BESIDE + 1] if p]
+        if place and len(near) > BESIDE:
+            away = np.subtract(place, np.median(near, axis=0)) * (2 * reach * FAN_SIDE, reach)
+            kept.append(place if np.hypot(*away) < SEARCH else None)
+        else:
+            kept.append(None)
+    return kept
 
 
 def point(place):
@@ -128,7 +147,7 @@ def umdd(data):
         rows, columns = photo.shape[:2]
         x, y = pinger(row, poses, columns, rows)
         far = np.hypot(x - columns / 2, rows - y) / rows * UMDD_RANGE
-        place = brightest(photo, UMDD_RANGE, (x, y)) if far > NEAREST else None
+        place = brightest(soften(photo, UMDD_RANGE), UMDD_RANGE, (x, y)) if far > NEAREST else None
         yield {"file": f"more_sonar/umdd/{row['sonar_image']}", "sensor": "sonar",
                "place": "umdd tank", "split": "train", "recording": f"umdd {row['session']}",
                "range": UMDD_RANGE, "beams": 512,
@@ -145,8 +164,13 @@ def taken(folder):
 def basin_oculus(data):
     folder = data / "more_sonar/basin/basin-dataset-2"
     times = taken(folder)
-    for path in sorted((folder / "sonar").iterdir()):
-        place = brightest(cv2.imread(str(path)), OCULUS_RANGE)
+    paths = sorted((folder / "sonar").iterdir(), key=lambda path: int(path.stem))
+    #NOTE: the tank itself
+    usual = np.median([soften(cv2.imread(str(path)), OCULUS_RANGE)
+                       for path in paths[::len(paths) // 80 or 1]], axis=0)
+    places = steady([brightest(soften(cv2.imread(str(path)), OCULUS_RANGE) - usual, OCULUS_RANGE)
+                     for path in paths], OCULUS_RANGE)
+    for path, place in zip(paths, places):
         yield {"file": str(path.relative_to(data)), "sensor": "sonar", "place": "dfki basin 2",
                "split": "train", "recording": "basin 2", "taken": times[int(path.stem)],
                "range": OCULUS_RANGE, "frequency": 2100, "beams": 512,

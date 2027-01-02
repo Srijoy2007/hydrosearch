@@ -558,8 +558,71 @@ the point, which is stricter, so don't mix the two. At most 0.1 false alarms per
 - **The network is worse than simply taking the brightest spot.**
 - **Distance decides it.** `sonar_net1` at epoch 2 finds 77% at 3 to 4 m and 0% beyond 5 m. Beyond 5 m,
   48% of the divers are over a bright striped platform.
-- **UATD val picks the wrong epoch.** From epoch 2 to 8 it fell from 86.6% to 75.3%, and the lake didn't.
+- **UATD val doesn't show how the lake does.** From epoch 2 to 8 it fell from 86.6% to 75.3%. On this third
+  the lake stayed level, but on all 1,193 pictures (next section) it is mixed.
 - A fixed object 3 m ahead on the left causes many of the false alarms.
 - In 19 to 33% of the right detections the box misses the point, so the usual score counts them as wrong.
 - Movement can't find a person who lies still, so it may only add to the network, never replace it.
 - We have now studied these lake pictures closely. They are no longer a fair final test.
+
+### Movement added to the saved networks, all 1,193 pictures, 2027-01-01
+
+`vision/movement.py` subtracts the usual echo of the 40 pictures it kept. The network looks at the
+picture and at what moved, and the boxes are joined. No network was trained again. At most 0.1 false
+alarms per picture, with the score limit chosen on these same pictures, so all of it is optimistic.
+
+| Network | Box contains the point | Middle within 1 m | Within 1 m, wrong picture |
+|---|---|---|---|
+| Epoch 2, still picture | 25.06% (299) | 30.26% (361) | 2.43% |
+| Epoch 2, with movement | **47.69% (569)** | **62.95% (751)** | 0.67% |
+| Epoch 8, still picture | 18.94% (226) | 31.27% (373) | 2.10% |
+| Epoch 8, with movement | 35.29% (421) | 53.14% (634) | 0.84% |
+
+- **Never quote 63% alone.** It needs a sonar that stands still and a person who moves. Someone lying
+  still gets only the still-picture score, about 30%.
+- It uses an easier rule than the 25.06%. By the old rule it is 47.69%.
+- We built movement after studying these same pictures, so a new place must confirm it.
+
+## The network with swimmer videos and cluttered backgrounds: worse, 2027-01-01
+
+`runs/sonar_net2`: 18,315 pictures, no EchoRay parts, planned for 15 epochs and stopped after 14. Lake day 1,
+all 1,193 pictures, at most 0.1 false alarms per picture, score limit chosen on the same pictures.
+
+| Network | Box contains the point | Middle within 1 m | The same two with movement |
+|---|---|---|---|
+| `sonar_net1`, epoch 2 | 25.06% | 30.26% | 47.69%, 62.95% |
+| `sonar_net2`, epoch 14 | **8.80% (105)** | **9.72% (116)** | 14.75%, 18.69% |
+
+To find the cause, every fourth lake picture (299), still pictures only, middle within 1 m:
+
+| `sonar_net2` epoch | 1 | 2 | 3 | 5 | 8 | 11 | 14 | `sonar_net1` epoch 2 |
+|---|---|---|---|---|---|---|---|---|
+| Found | 19% | 29% | 26% | 21% | 11% | 13% | 8% | 30% |
+
+- **Long training is the cause we can see.** UATD val also fell, from 80.7% at epoch 3 to 66.8% at epoch 14.
+- **It gets surer of wrong things.** The 30th highest false alarm scored 0.38 at epoch 2 and 0.55 at epoch 14.
+  Many are on one fixed object, about 2 m to the right and 3 m ahead.
+- At its best, the new data with backgrounds only equals `sonar_net1`. We can't say which of the two
+  helps or hurts, because both changed at once.
+- These epochs were compared on the lake, so a shorter run chosen from this is tuned on the lake.
+
+## A short run with the three EchoRay parts, 2027-01-01
+
+`runs/sonar_net3`: the same 18,315 pictures, `--parts ray yolox blind`, 4 epochs. Lake day 1, all 1,193
+pictures, at most 0.1 false alarms per picture, score limit chosen on the same pictures.
+
+| Network | Box contains the point | Middle within 1 m | The same two with movement |
+|---|---|---|---|
+| `sonar_net1`, epoch 2 | **25.06%** | **30.26%** | **47.69%, 62.95%** |
+| `sonar_net2`, epoch 14 | 8.80% | 9.72% | 14.75%, 18.69% |
+| `sonar_net3`, epoch 4 | 20.20% (241) | 23.39% (279) | 27.83%, 31.27% |
+
+- Within 1 m in another picture (luck): 0.59%. UATD val: 65.5% at epoch 4, best 70.9% at epoch 3.
+- **It doesn't beat `sonar_net1`.** The parts were used: the YOLOX gate opened to 0.15 on average.
+- We can't say if the parts help or hurt. No run without them had the same pictures and 4 epochs.
+
+## Most `basin_oculus` marks are wrong, found 2027-01-01
+
+- 95% of the 3,847 marks sit in almost the same place. In 22 of 24 pictures the marked echo is about as
+  bright as usual there, so the mark is on a fixed object. The diver is often beside it, unmarked.
+- `sonar_net1`, `sonar_net2` and `sonar_net3` all learned from these marks.

@@ -23,14 +23,14 @@ def test_a_victim_picture_is_cut_and_its_box_moves_along():
 
 def test_the_echo_near_the_known_place_is_marked_not_the_brightest():
     photo = fan([((600, 300), 120), ((900, 300), 250)])
-    x, y = more_sonar.brightest(photo, 13, (620, 310))
+    x, y = more_sonar.brightest(more_sonar.soften(photo, 13), 13, (620, 310))
     assert np.allclose((x * 1197, y * 660), (600, 300), atol=6)
-    x, y = more_sonar.brightest(photo, 13)
+    x, y = more_sonar.brightest(more_sonar.soften(photo, 13), 13)
     assert np.allclose((x * 1197, y * 660), (900, 300), atol=6)
 
 
 def test_nothing_is_marked_where_nothing_stands_out():
-    assert more_sonar.brightest(fan([]), 13, (600, 300)) is None
+    assert more_sonar.brightest(more_sonar.soften(fan([]), 13), 13, (600, 300)) is None
     assert more_sonar.point(None) == []
 
 
@@ -68,3 +68,27 @@ def test_a_blueview_picture_is_cut_and_its_point_moves_along():
     ys, xs = np.nonzero(made > 150)
     assert made.shape == (714, 498)
     assert np.allclose((place[0] * 498, place[1] * 714), (xs.mean(), ys.mean()), atol=1)
+
+
+def test_a_fixed_object_is_not_the_diver(tmp_path):
+    folder = tmp_path / "more_sonar/basin/basin-dataset-2"
+    (folder / "sonar").mkdir(parents=True)
+    rows = ["filename,sonar_timestamp"]
+    for number in range(30):
+        photo = np.full((512, 512, 3), 20, np.uint8)
+        cv2.circle(photo, (256, 320), 12, (255, 255, 255), -1)      #NOTE: the table
+        cv2.circle(photo, (150 + 7 * number, 220), 9, (120, 120, 120), -1)
+        cv2.imwrite(str(folder / f"sonar/{number}.png"), photo)
+        rows.append(f"{number},{number / 7}")
+    (folder / "samples.csv").write_text("\n".join(rows))
+    made = list(more_sonar.basin_oculus(tmp_path))
+    assert len(made) == 30 and all(line["labelled"] for line in made)
+    for number, line in enumerate(made):
+        x, y = line["labels"][0][1][:2]
+        assert abs(x * 512 - 150 - 7 * number) < 8 and abs(y * 512 - 220) < 8
+
+
+def test_a_lonely_jump_is_dropped():
+    places = [(0.5, 0.5)] * 6 + [(0.9, 0.9)] + [(0.5, 0.5)] * 6
+    kept = more_sonar.steady(places, 10)
+    assert kept[6] is None and kept.count(None) == 1

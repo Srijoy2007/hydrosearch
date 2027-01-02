@@ -43,3 +43,28 @@ def test_the_same_seed_gives_the_same_picture():
 def test_a_picture_without_objects_works():
     steps = changes.random_steps([], np.random.default_rng(0))
     assert np.isfinite(reader.read(ping().echo, "uatd", 10, 512, steps)).all()
+
+
+def test_scenery_lands_at_its_own_distance_and_direction():
+    other = reader.Ping(np.ones((300, 256), np.float32), 15, 65, 256)
+    other.echo[150:156, 160:166] = 200
+    after = changes.lay_over(ping(), other, 1).echo - ping().echo
+    row, column = np.unravel_index(after.argmax(), after.shape)
+    angle = ((column + 0.5) / 512 * 2 - 1) * 60
+    assert 149 <= row <= 156 and abs(angle - (163 / 256 * 2 - 1) * 65) < 2
+
+
+def test_a_structure_brightens_one_part_and_keeps_the_person():
+    before = ping()
+    after = changes.add_structure(before, np.random.default_rng(1)).echo
+    changed = after > before.echo
+    assert 0.005 < changed.mean() < 0.6 and (after >= before.echo).all()
+
+
+def test_a_structure_never_buries_the_person():
+    before, boxes = ping(), [BOX]
+    faint = reader.Ping(np.minimum(before.echo, 14), 10, 60, 512)
+    for seed in range(60):
+        after = changes.add_structure(faint, np.random.default_rng(seed), boxes).echo
+        assert not changes.buries(faint.echo, after, boxes)
+    assert changes.buries(faint.echo, faint.echo + 50, boxes)

@@ -81,3 +81,10 @@ Numbers 48 to 63 are on the `console-screen` branch.
 | 89 | 2027-01-01 | EchoRay's three parts are switches, `--parts ray yolox blind`. Ray and yolox start closed | Each can be compared with our own network on the same pictures | A part never helps: remove it |
 | 90 | 2027-01-01 | Our network keeps its size (1.5 million weights, EchoRay has 4.4) and its own normalisation | One change at a time, and it already fits UATD too closely | The parts help and it still learns too little |
 | 91 | 2027-01-01 | basin_gemini stays out | Nobody could find the diver reliably in its pictures | We find a way to see the diver |
+| 92 | 2027-01-01 | `sonar_net` trains a number of epochs fixed beforehand, the last one counts, and every epoch is saved | UATD val doesn't show how the lake does, and choosing by the lake would be tuning on it | We have val pictures from several places |
+| 93 | 2027-01-01 | The lake also gets a "middle within 1 m" score, always next to the old one | The labels are points, and 19 to 33% of the right finds had a box that missed the point | We get boxes for the lake |
+| 94 | 2027-01-01 | A third of training pictures get a real picture without people laid over them, with its labels, and a third get a drawn bright structure | Divers over the bright platform were missed. Only the background is added, and only in training | It doesn't help |
+| 95 | 2027-01-01 | Movement only adds: it never drops or lowers a box from the still picture | Someone lying still doesn't move, and they are who we search for | Never |
+| 96 | 2027-01-01 | Training pauses itself at 78 C graphics or 90 C processor | The computer got too hot, and the guard was only a temporary script | Never |
+| 97 | 2027-01-02 | Chart scores are typed into `lab/charts.py`, and a test checks they are in `results.md` | Simple to read, and a typing mistake is caught | There are too many scores to type |
+| 98 | 2027-01-02 | Releases come from version tags and hold only code, never a trained model | Some training pictures have no licence | We train only on data we may share |

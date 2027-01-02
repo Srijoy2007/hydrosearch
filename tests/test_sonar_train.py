@@ -11,7 +11,7 @@ RUN = ["--batch", "1", "--workers", "0"]
 def test_a_run_saves_and_resumes(library, tmp_path):
     out = tmp_path / "run"
     train.main(["--out", str(out), "--epochs", "2", *RUN])
-    assert (out / "best.pt").exists() and (out / "last.pt").exists()
+    assert all((out / name).exists() for name in ("epoch01.pt", "epoch02.pt", "last.pt"))
     with pytest.raises(SystemExit):         #NOTE: never overwrite
         train.main(["--out", str(out), "--epochs", "2", *RUN])
     with pytest.raises(SystemExit):         #NOTE: other settings
@@ -36,7 +36,26 @@ def test_only_people_are_scored():
     assert train.people(objects).tolist() == [[10, 20, 30, 40]]
 
 
+def test_a_hot_computer_waits_until_it_is_cool(monkeypatch):
+    readings, waits = iter([(80, 60), (70, 60), (60, 60)]), []
+    monkeypatch.setattr(train, "temperatures", lambda: next(readings))
+    monkeypatch.setattr(train.time, "sleep", waits.append)
+    train.cool_down()
+    assert len(waits) == 2
+
+
 def test_low_memory_stops_the_run(monkeypatch):
     monkeypatch.setattr(train, "LEAST_FREE", 1e9)
     with pytest.raises(SystemExit):
         train.check_memory()
+
+
+def test_a_stop_while_scoring_loses_nothing(library, tmp_path, monkeypatch):
+    out, real = tmp_path / "run", train.measure
+    monkeypatch.setattr(train, "measure", lambda *_: (_ for _ in ()).throw(KeyboardInterrupt))
+    with pytest.raises(KeyboardInterrupt):
+        train.main(["--out", str(out), "--epochs", "1", *RUN])
+    assert (out / "last.pt").exists() and not (out / "epoch01.pt").exists()
+    monkeypatch.setattr(train, "measure", real)
+    train.main(["--out", str(out), "--epochs", "1", "--resume", *RUN])
+    assert (out / "epoch01.pt").exists()

@@ -25,6 +25,7 @@ class Ping:
     reach: float
     half_angle: float
     beams: int
+    turn: float = 0.0       #NOTE: degrees right
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,7 @@ def grid():
 def to_metres(ping):
     rows, columns = ping.echo.shape
     r, angle = grid()
+    angle = angle - np.radians(ping.turn)
     half = np.radians(ping.half_angle)
     row = r / ping.reach * rows - 0.5       #NOTE: cell middle
     column = (angle + half) / (2 * half) * columns - 0.5
@@ -156,8 +158,9 @@ def read(photo, source, reach, beams, steps=STEPS):
 
 
 #NOTE: shares to cells
-def to_cells(x, y, source, reach):
+def to_cells(x, y, source, reach, flip=False, turn=0.0):
     angle, share = find_sonar(source).place(np.asarray(x), np.asarray(y))
+    angle = (-angle if flip else angle) + np.radians(turn)
     r = share * reach
     return r * np.sin(angle) / CELL + GRID[1] / 2, r * np.cos(angle) / CELL
 
@@ -175,8 +178,8 @@ def box_to_beams(box, source, half_size=0.0):
     return tuple(np.clip(made, 0, 1).tolist())
 
 
-def box_to_cells(box, source, reach):
+def box_to_cells(box, source, reach, flip=False, turn=0.0):
     left, top, right, bottom = box
     x, y = np.meshgrid(np.linspace(left, right, 33), np.linspace(top, bottom, 33))
-    across, ahead = to_cells(x, y, source, reach)
+    across, ahead = to_cells(x, y, source, reach, flip, turn)
     return np.array([across.min(), ahead.min(), across.max(), ahead.max()], np.float32)

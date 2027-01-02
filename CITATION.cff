@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: If you use HydroSearch, please cite it as below.
+title: "HydroSearch: finding people in underwater video and sonar"
+abstract: >-
+  Research software that finds people in underwater video and sonar for a small search robot,
+  and warns that people may be missed.
+type: software
+authors:
+  - name: Srijoy2007
+version: 0.2.0
+date-released: 2027-01-02
+license: Apache-2.0
+repository-code: https://github.com/Srijoy2007/hydrosearch
+keywords:
+  - underwater
+  - object detection
+  - imaging sonar
+  - search and rescue
